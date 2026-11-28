@@ -42,6 +42,7 @@ import {
   GeoFenceMember,
   GeoFencePurpose,
   GeoFenceShape,
+  GeoJSONImportReport,
   calculateFenceArea,
   fencesToGeoJSON,
   findFencesForPoint,
@@ -620,6 +621,17 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
     }
   }, [fences, detailFence]);
 
+  const liveValidation = useMemo(() => {
+    if (editMode === 'none') return null;
+    if (formData.shape === 'circle') {
+      return validateCircle(
+        { lat: Number(formData.centerLat), lng: Number(formData.centerLng) },
+        Number(formData.radiusMeters)
+      );
+    }
+    return validatePolygon(formData.polygonPoints);
+  }, [editMode, formData.shape, formData.centerLat, formData.centerLng, formData.radiusMeters, formData.polygonPoints]);
+
   const draftAreaKm2 = useMemo(() => {
     const tempFence: GeoFence = {
       id: 'draft',
@@ -831,7 +843,32 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
 
       const json = await res?.json().catch(() => ({}));
       if (res?.ok && json?.success) {
-        setSuccessMsg(json.message || (isAr ? 'تم التنفيذ بنجاح' : 'Action completed'));
+        const warningsList: string[] = Array.isArray(json?.warnings) ? json.warnings : [];
+        const baseMsg = json.message || (isAr ? 'تم التنفيذ بنجاح' : 'Action completed');
+        setSuccessMsg(warningsList.length > 0 ? `${baseMsg} (${warningsList.join(' | ')})` : baseMsg);
+
+        if (act.type === 'import') {
+          const report = json?.report as GeoJSONImportReport | undefined;
+          if (report && report.rejectedCount > 0) {
+            const rejectedDetails = report.rejected
+              .map((r) => `${r.name}: ${isAr ? r.reasonAr : r.reasonEn}`)
+              .join(' • ');
+            setErrorMsg(
+              isAr
+                ? `تم قبول ${report.importedCount} ورُفض ${report.rejectedCount}: ${rejectedDetails}`
+                : `Imported ${report.importedCount}, rejected ${report.rejectedCount}: ${rejectedDetails}`
+            );
+            if (report.importedCount === 0) {
+              setImportError(rejectedDetails);
+            } else {
+              setShowImportModal(false);
+              setImportText('');
+            }
+          } else {
+            setShowImportModal(false);
+            setImportText('');
+          }
+        }
         if (act.type === 'create' || act.type === 'update') {
           setEditMode('none');
           setSelectedFence(json.data || null);
@@ -839,14 +876,20 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
         if (act.type === 'locate') {
           setLocateDraft(null);
         }
-        if (act.type === 'import') {
-          setShowImportModal(false);
-          setImportText('');
-        }
         await loadData();
-        setTimeout(() => setSuccessMsg(null), 4000);
+        setTimeout(() => setSuccessMsg(null), 5000);
       } else {
-        setErrorMsg(json?.message || (isAr ? 'فشل تنفيذ الإجراء' : 'Failed to execute action'));
+        const invalidList = Array.isArray(json?.invalidMembers) ? json.invalidMembers : [];
+        const invalidDetails = invalidList
+          .map((m: any) => `${m.id || m.type}: ${isAr ? m.reasonAr : m.reasonEn}`)
+          .join(' • ');
+        const fullErr = invalidDetails
+          ? `${json?.message || ''} (${invalidDetails})`.trim()
+          : json?.message || (isAr ? 'فشل تنفيذ الإجراء' : 'Failed to execute action');
+        if (act.type === 'import') {
+          setImportError(fullErr);
+        }
+        setErrorMsg(fullErr);
       }
     } catch {
       setErrorMsg(isAr ? 'خطأ في الاتصال بالخادم' : 'Server connection error');
@@ -1414,10 +1457,10 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
                         </div>
                         <input
                           type="range"
-                          min={200}
-                          max={50000}
-                          step={200}
-                          value={formData.radiusMeters}
+                          min={500}
+                          max={100000}
+                          step={500}
+                          value={Math.min(100000, Math.max(500, formData.radiusMeters || 500))}
                           onChange={(e) =>
                             setFormData((p) => ({
                               ...p,
@@ -1428,13 +1471,13 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
                         />
                         <input
                           type="number"
-                          min={100}
-                          max={200000}
+                          min={500}
+                          max={100000}
                           value={formData.radiusMeters}
                           onChange={(e) =>
                             setFormData((p) => ({
                               ...p,
-                              radiusMeters: parseInt(e.target.value, 10) || 1000
+                              radiusMeters: parseInt(e.target.value, 10) || 0
                             }))
                           }
                           className="w-full mt-1 px-2.5 py-1.5 border border-[#D1D5DB] rounded-lg font-mono text-xs bg-white"
@@ -1534,9 +1577,16 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
                     </span>
                   </div>
 
-                  {formValidationError && (
+                  {(formValidationError || (liveValidation && !liveValidation.valid)) && (
                     <div className="p-2.5 bg-red-50 border border-red-200 rounded-xl text-red-700 font-bold text-[11px]">
-                      {formValidationError}
+                      {formValidationError ||
+                        (isAr ? liveValidation?.errorAr : liveValidation?.errorEn)}
+                    </div>
+                  )}
+
+                  {liveValidation?.warnings && liveValidation.warnings.length > 0 && (
+                    <div className="p-2.5 bg-amber-50 border border-amber-200 rounded-xl text-amber-800 font-bold text-[11px]">
+                      {liveValidation.warnings.join(' • ')}
                     </div>
                   )}
 
@@ -2416,7 +2466,7 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
                     </div>
                     {locations.drivers.map((drv) => {
                       const checked = draftMembers.some(
-                        (m) => m.type === 'driver' && m.id === drv.id
+                        (m) => (m.type === 'delivery_driver' || m.type === 'driver') && m.id === drv.id
                       );
                       return (
                         <label key={drv.id} className="flex items-center gap-2 cursor-pointer">
@@ -2424,7 +2474,7 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
                             type="checkbox"
                             checked={checked}
                             onChange={() =>
-                              toggleMember({ type: 'driver', id: drv.id, name: drv.name })
+                              toggleMember({ type: 'delivery_driver', id: drv.id, name: drv.name })
                             }
                           />
                           <span className="truncate">{drv.name}</span>

@@ -132,13 +132,16 @@ import {
 } from './seed.ts';
 import {
   GeoFence,
+  GeoFenceMember,
+  GeoFenceMemberType,
+  GeoJSONImportReport,
   calculateFenceArea,
   validatePolygon,
   validateCircle,
   estimateOverlapPercent,
   pointInFence,
   findFencesForPoint,
-  parseGeoJSONFences,
+  parseGeoJSONFencesWithReport,
   fencesToGeoJSON
 } from '../../shared/geofence.ts';
 import {
@@ -10661,7 +10664,7 @@ class AppDataStore {
   }
 
   getAdminGeofenceDetail(id: string): GeoFence {
-    const fence = this.geofences.find(f => f.id === id);
+    const fence = this.geofences.find((f) => f.id === id);
     if (!fence) {
       const err: any = new Error('السياق الجغرافي غير موجود');
       err.statusCode = 404;
@@ -10670,28 +10673,26 @@ class AppDataStore {
     return fence;
   }
 
-  createGeofence(payload: any, actor: { actorId: string; actorName: string }): GeoFence {
+  createGeofence(
+    payload: any,
+    actor: { actorId: string; actorName: string }
+  ): GeoFence & { warnings?: string[] } {
     const now = new Date().toISOString();
     const id = `fence_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
     const shape = payload.shape === 'circle' ? 'circle' : 'polygon';
     const polygon = shape === 'polygon' ? payload.polygon : undefined;
     const center = shape === 'circle' ? payload.center : undefined;
-    const radiusMeters = shape === 'circle' ? Number(payload.radiusMeters || 5000) : undefined;
+    const radiusMeters = shape === 'circle' ? Number(payload.radiusMeters) : undefined;
 
-    if (shape === 'polygon') {
-      const val = validatePolygon(polygon);
-      if (!val.valid) {
-        const err: any = new Error(val.errorAr || 'مضلع غير صالح');
-        err.statusCode = 400;
-        throw err;
-      }
-    } else {
-      const val = validateCircle(center, radiusMeters);
-      if (!val.valid) {
-        const err: any = new Error(val.errorAr || 'بيانات الدائرة غير صالحة');
-        err.statusCode = 400;
-        throw err;
-      }
+    const val =
+      shape === 'polygon'
+        ? validatePolygon(polygon)
+        : validateCircle(center, radiusMeters);
+
+    if (!val.valid) {
+      const err: any = new Error(val.errorAr || 'بيانات السياج الجغرافي غير صالحة');
+      err.statusCode = 400;
+      throw err;
     }
 
     const tempFence: GeoFence = {
@@ -10729,34 +10730,36 @@ class AppDataStore {
       after: tempFence,
       reason: payload.reason || 'إنشاء إداري للسياق الجغرافي'
     });
-    return tempFence;
+    return val.warnings && val.warnings.length > 0
+      ? { ...tempFence, warnings: val.warnings }
+      : tempFence;
   }
 
-  updateGeofence(id: string, payload: any, actor: { actorId: string; actorName: string }): GeoFence {
+  updateGeofence(
+    id: string,
+    payload: any,
+    actor: { actorId: string; actorName: string }
+  ): GeoFence & { warnings?: string[] } {
     const fence = this.getAdminGeofenceDetail(id);
     const before = JSON.parse(JSON.stringify(fence));
     const now = new Date().toISOString();
 
-    const nextShape = payload.shape === 'circle' || payload.shape === 'polygon' ? payload.shape : fence.shape;
+    const nextShape =
+      payload.shape === 'circle' || payload.shape === 'polygon' ? payload.shape : fence.shape;
     const nextPolygon = payload.polygon !== undefined ? payload.polygon : fence.polygon;
     const nextCenter = payload.center !== undefined ? payload.center : fence.center;
     const nextRadius =
       payload.radiusMeters !== undefined ? Number(payload.radiusMeters) : fence.radiusMeters;
 
-    if (nextShape === 'polygon') {
-      const val = validatePolygon(nextPolygon || []);
-      if (!val.valid) {
-        const err: any = new Error(val.errorAr || 'مضلع غير صالح');
-        err.statusCode = 400;
-        throw err;
-      }
-    } else {
-      const val = validateCircle(nextCenter, nextRadius);
-      if (!val.valid) {
-        const err: any = new Error(val.errorAr || 'بيانات الدائرة غير صالحة');
-        err.statusCode = 400;
-        throw err;
-      }
+    const val =
+      nextShape === 'polygon'
+        ? validatePolygon(nextPolygon || [])
+        : validateCircle(nextCenter, nextRadius);
+
+    if (!val.valid) {
+      const err: any = new Error(val.errorAr || 'بيانات السياج الجغرافي غير صالحة');
+      err.statusCode = 400;
+      throw err;
     }
 
     if (payload.nameAr !== undefined) fence.nameAr = String(payload.nameAr);
@@ -10793,7 +10796,9 @@ class AppDataStore {
       after: fence,
       reason: payload.reason || 'تعديل إداري للسياق الجغرافي'
     });
-    return fence;
+    return val.warnings && val.warnings.length > 0
+      ? { ...fence, warnings: val.warnings }
+      : fence;
   }
 
   archiveGeofence(id: string, reason: string, actor: { actorId: string; actorName: string }): GeoFence {
@@ -10818,7 +10823,7 @@ class AppDataStore {
   }
 
   getGeofenceOverlaps(): any[] {
-    const active = this.geofences.filter(f => f.status === 'active');
+    const active = this.geofences.filter((f) => f.status === 'active');
     const overlaps: any[] = [];
     for (let i = 0; i < active.length; i++) {
       for (let j = i + 1; j < active.length; j++) {
@@ -10846,7 +10851,7 @@ class AppDataStore {
     actor: { actorId: string; actorName: string }
   ): any {
     if (type === 'store') {
-      const store = this.stores.find(s => s.id === id);
+      const store = this.stores.find((s) => s.id === id);
       if (!store) {
         const err: any = new Error('المتجر غير موجود');
         err.statusCode = 404;
@@ -10869,7 +10874,7 @@ class AppDataStore {
       });
       return { store, matchingFences };
     } else {
-      const supplier = this.suppliers.find(s => s.id === id);
+      const supplier = this.suppliers.find((s) => s.id === id);
       if (!supplier) {
         const err: any = new Error('المورد غير موجود');
         err.statusCode = 404;
@@ -10894,35 +10899,286 @@ class AppDataStore {
     }
   }
 
-  importGeoFences(geojson: any, actor: { actorId: string; actorName: string }): GeoFence[] {
-    const imported = parseGeoJSONFences(geojson);
-    for (const f of imported) {
-      this.geofences.push(f);
+  importGeoFences(
+    geojson: any,
+    actor: { actorId: string; actorName: string },
+    reason?: string
+  ): GeoJSONImportReport {
+    const existingIds = new Set(this.geofences.map((f) => f.id));
+    const report = parseGeoJSONFencesWithReport(geojson, existingIds);
+
+    for (const item of report.accepted) {
+      const { warnings: _warnings, ...cleanFence } = item;
+      this.geofences.push(cleanFence);
     }
+
     this.recordAudit({
       actorId: actor.actorId,
       actorName: actor.actorName,
       action: 'geofence.import_geojson',
       entityType: 'geofence',
       entityId: 'batch_import',
-      summaryAr: `استيراد ${imported.length} سياق جغرافي بصيغة GeoJSON`,
-      summaryEn: `Imported ${imported.length} geofences from GeoJSON`,
+      summaryAr: `استيراد GeoJSON: قُبل ${report.importedCount} ورُفض ${report.rejectedCount}`,
+      summaryEn: `GeoJSON import: accepted ${report.importedCount}, rejected ${report.rejectedCount}`,
       before: null,
-      after: imported,
-      reason: 'استيراد جماعي بصيغة GeoJSON'
+      after: {
+        importedCount: report.importedCount,
+        rejectedCount: report.rejectedCount,
+        acceptedIds: report.accepted.map((f) => f.id),
+        rejected: report.rejected
+      },
+      reason: reason || 'استيراد جماعي بصيغة GeoJSON'
     });
-    return imported;
+    return report;
+  }
+
+  private resolveAndValidateGeofenceMember(raw: {
+    type?: string;
+    id?: string;
+    name?: string;
+  }): { valid: true; member: GeoFenceMember } | { valid: false; id: string; type: string; reasonAr: string; reasonEn: string } {
+    const rawId = String(raw?.id || '').trim();
+    const rawType = String(raw?.type || '').trim();
+
+    if (!rawId || !rawType) {
+      return {
+        valid: false,
+        id: rawId || '(empty)',
+        type: rawType || '(empty)',
+        reasonAr: 'معرف العضو أو نوعه مفقود',
+        reasonEn: 'Member id or type is missing'
+      };
+    }
+
+    let resolvedType: GeoFenceMemberType | null = null;
+    if (rawType === 'driver') {
+      // Legacy conversion based on ID ownership in deliveryDrivers vs supplier drivers
+      if (this.deliveryDrivers.some((d) => d.id === rawId)) {
+        resolvedType = 'delivery_driver';
+      } else if (this.drivers.some((d) => d.id === rawId)) {
+        resolvedType = 'supplier_driver';
+      } else {
+        return {
+          valid: false,
+          id: rawId,
+          type: rawType,
+          reasonAr: `السائق (${rawId}) غير موجود في سائقي المنصة أو سائقي الموردين`,
+          reasonEn: `Legacy driver (${rawId}) not found in delivery_drivers or supplier_drivers`
+        };
+      }
+    } else if (
+      rawType === 'delivery_partner' ||
+      rawType === 'delivery_driver' ||
+      rawType === 'delivery_vehicle' ||
+      rawType === 'supplier_driver' ||
+      rawType === 'store' ||
+      rawType === 'supplier'
+    ) {
+      resolvedType = rawType;
+    } else {
+      return {
+        valid: false,
+        id: rawId,
+        type: rawType,
+        reasonAr: `نوع العضو غير صالح (${rawType})`,
+        reasonEn: `Unsupported member type (${rawType})`
+      };
+    }
+
+    if (resolvedType === 'delivery_partner') {
+      const entity = this.deliveryPartners.find((p) => p.id === rawId);
+      if (!entity) {
+        return {
+          valid: false,
+          id: rawId,
+          type: resolvedType,
+          reasonAr: `شريك التوصيل (${rawId}) غير موجود`,
+          reasonEn: `Delivery partner (${rawId}) not found`
+        };
+      }
+      if (entity.accountStatus !== 'active') {
+        return {
+          valid: false,
+          id: rawId,
+          type: resolvedType,
+          reasonAr: `شريك التوصيل (${entity.name}) غير فعّال (${entity.accountStatus})`,
+          reasonEn: `Delivery partner (${entity.name}) is not active (${entity.accountStatus})`
+        };
+      }
+      return { valid: true, member: { type: 'delivery_partner', id: entity.id, name: entity.name } };
+    }
+
+    if (resolvedType === 'delivery_driver') {
+      const entity = this.deliveryDrivers.find((d) => d.id === rawId);
+      if (!entity) {
+        return {
+          valid: false,
+          id: rawId,
+          type: resolvedType,
+          reasonAr: `سائق المنصة (${rawId}) غير موجود`,
+          reasonEn: `Delivery driver (${rawId}) not found`
+        };
+      }
+      if (entity.accountStatus !== 'active') {
+        return {
+          valid: false,
+          id: rawId,
+          type: resolvedType,
+          reasonAr: `سائق المنصة (${entity.name}) غير فعّال (${entity.accountStatus})`,
+          reasonEn: `Delivery driver (${entity.name}) is not active (${entity.accountStatus})`
+        };
+      }
+      return { valid: true, member: { type: 'delivery_driver', id: entity.id, name: entity.name } };
+    }
+
+    if (resolvedType === 'delivery_vehicle') {
+      const entity = this.deliveryVehicles.find((v) => v.id === rawId);
+      if (!entity) {
+        return {
+          valid: false,
+          id: rawId,
+          type: resolvedType,
+          reasonAr: `مركبة التوصيل (${rawId}) غير موجودة`,
+          reasonEn: `Delivery vehicle (${rawId}) not found`
+        };
+      }
+      if (entity.status !== 'active') {
+        return {
+          valid: false,
+          id: rawId,
+          type: resolvedType,
+          reasonAr: `مركبة التوصيل (${entity.plateNumber}) غير فعّالة (${entity.status})`,
+          reasonEn: `Delivery vehicle (${entity.plateNumber}) is not active (${entity.status})`
+        };
+      }
+      return {
+        valid: true,
+        member: {
+          type: 'delivery_vehicle',
+          id: entity.id,
+          name: `${entity.plateNumber} - ${entity.makeModel}`
+        }
+      };
+    }
+
+    if (resolvedType === 'supplier_driver') {
+      const entity = this.drivers.find((d) => d.id === rawId);
+      if (!entity) {
+        return {
+          valid: false,
+          id: rawId,
+          type: resolvedType,
+          reasonAr: `سائق المورد (${rawId}) غير موجود`,
+          reasonEn: `Supplier driver (${rawId}) not found`
+        };
+      }
+      const status = entity.accountStatus || 'active';
+      if (status !== 'active') {
+        return {
+          valid: false,
+          id: rawId,
+          type: resolvedType,
+          reasonAr: `سائق المورد (${entity.name}) غير فعّال (${status})`,
+          reasonEn: `Supplier driver (${entity.name}) is not active (${status})`
+        };
+      }
+      return { valid: true, member: { type: 'supplier_driver', id: entity.id, name: entity.name } };
+    }
+
+    if (resolvedType === 'store') {
+      const entity = this.stores.find((s) => s.id === rawId);
+      if (!entity) {
+        return {
+          valid: false,
+          id: rawId,
+          type: resolvedType,
+          reasonAr: `المتجر (${rawId}) غير موجود`,
+          reasonEn: `Store (${rawId}) not found`
+        };
+      }
+      const status = entity.accountStatus || 'active';
+      if (status !== 'active') {
+        return {
+          valid: false,
+          id: rawId,
+          type: resolvedType,
+          reasonAr: `المتجر (${entity.name}) غير فعّال (${status})`,
+          reasonEn: `Store (${entity.name}) is not active (${status})`
+        };
+      }
+      return { valid: true, member: { type: 'store', id: entity.id, name: entity.name } };
+    }
+
+    // resolvedType === 'supplier'
+    const sup = this.suppliers.find((s) => s.id === rawId);
+    if (!sup) {
+      return {
+        valid: false,
+        id: rawId,
+        type: 'supplier',
+        reasonAr: `المورد (${rawId}) غير موجود`,
+        reasonEn: `Supplier (${rawId}) not found`
+      };
+    }
+    const supStatus = sup.accountStatus || 'active';
+    if (supStatus !== 'active') {
+      return {
+        valid: false,
+        id: rawId,
+        type: 'supplier',
+        reasonAr: `المورد (${sup.companyName}) غير فعّال (${supStatus})`,
+        reasonEn: `Supplier (${sup.companyName}) is not active (${supStatus})`
+      };
+    }
+    return { valid: true, member: { type: 'supplier', id: sup.id, name: sup.companyName } };
   }
 
   updateGeofenceMembers(
     id: string,
-    members: { type: 'store' | 'supplier' | 'driver'; id: string; name: string }[],
+    members: GeoFenceMember[],
     reason: string,
     actor: { actorId: string; actorName: string }
   ): GeoFence {
     const fence = this.getAdminGeofenceDetail(id);
+    if (!Array.isArray(members)) {
+      const err: any = new Error('قائمة الأعضاء غير صالحة');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const validMembers: GeoFenceMember[] = [];
+    const seenKeys = new Set<string>();
+    const invalidMembers: Array<{ id: string; type: string; reasonAr: string; reasonEn: string }> = [];
+
+    for (const raw of members) {
+      const res = this.resolveAndValidateGeofenceMember(raw);
+      if (res.valid) {
+        const key = `${res.member.type}:${res.member.id}`;
+        if (!seenKeys.has(key)) {
+          seenKeys.add(key);
+          validMembers.push(res.member);
+        }
+      } else {
+        invalidMembers.push({
+          id: res.id,
+          type: res.type,
+          reasonAr: res.reasonAr,
+          reasonEn: res.reasonEn
+        });
+      }
+    }
+
+    if (invalidMembers.length > 0) {
+      const err: any = new Error(
+        `تعذر حفظ الأعضاء: ${invalidMembers.map((m) => m.reasonAr).join('؛ ')}`
+      );
+      err.statusCode = 400;
+      err.report = invalidMembers;
+      throw err;
+    }
+
     const before = JSON.parse(JSON.stringify(fence));
-    fence.members = Array.isArray(members) ? members : [];
+    fence.members = validMembers;
     fence.updatedAt = new Date().toISOString();
 
     this.recordAudit({
@@ -10931,8 +11187,8 @@ class AppDataStore {
       action: 'geofence.update_members',
       entityType: 'geofence',
       entityId: id,
-      summaryAr: `تحديث أعضاء السياق الجغرافي ${fence.nameAr}`,
-      summaryEn: `Updated members for geofence ${fence.nameEn}`,
+      summaryAr: `تحديث أعضاء السياق الجغرافي ${fence.nameAr} (${validMembers.length} عضو)`,
+      summaryEn: `Updated members for geofence ${fence.nameEn} (${validMembers.length})`,
       before,
       after: fence,
       reason
@@ -10953,7 +11209,24 @@ class AppDataStore {
     return note;
   }
 
-  getLocationsList(): { stores: any[]; suppliers: any[]; drivers: any[] } {
+  getLocationsList(): {
+    stores: any[];
+    suppliers: any[];
+    drivers: any[];
+    deliveryPartners: any[];
+    deliveryDrivers: any[];
+    deliveryVehicles: any[];
+    supplierDrivers: any[];
+  } {
+    const activeDeliveryDrivers = this.deliveryDrivers
+      .filter((d) => d.accountStatus === 'active')
+      .map((d) => ({
+        id: d.id,
+        name: d.name,
+        governorateId: d.governorateId,
+        providerType: d.providerType
+      }));
+
     return {
       stores: this.stores.map((s) => {
         const inferred = this.inferDefaultCoords(s.city, `${s.district || ''} ${s.address || ''}`);
@@ -11004,13 +11277,24 @@ class AppDataStore {
           matchingFences
         };
       }),
-      drivers: this.deliveryDrivers
-        .filter((d) => d.accountStatus === 'active')
+      drivers: activeDeliveryDrivers,
+      deliveryPartners: this.deliveryPartners
+        .filter((p) => p.accountStatus === 'active')
+        .map((p) => ({ id: p.id, name: p.name, type: p.type, governorateId: p.governorateId })),
+      deliveryDrivers: activeDeliveryDrivers,
+      deliveryVehicles: this.deliveryVehicles
+        .filter((v) => v.status === 'active')
+        .map((v) => ({
+          id: v.id,
+          name: `${v.plateNumber} - ${v.makeModel}`,
+          vehicleClass: v.vehicleClass
+        })),
+      supplierDrivers: this.drivers
+        .filter((d) => (d.accountStatus || 'active') === 'active')
         .map((d) => ({
           id: d.id,
           name: d.name,
-          governorateId: d.governorateId,
-          providerType: d.providerType
+          supplierName: d.supplierName
         }))
     };
   }

@@ -43,6 +43,7 @@ adminGeofencesRouter.post(
       return res.status(201).json({
         success: true,
         message: 'تم إنشاء السياق الجغرافي بنجاح',
+        warnings: data.warnings,
         data
       });
     } catch (err: any) {
@@ -137,14 +138,23 @@ adminGeofencesRouter.post(
       if (!geojson) {
         return res.status(400).json({ success: false, message: 'ملف أو كائن GeoJSON مفقود' });
       }
-      const data = db.importGeoFences(geojson, {
-        actorId: req.adminActor!.actorId,
-        actorName: req.adminActor!.actorName
-      });
+      const report = db.importGeoFences(
+        geojson,
+        {
+          actorId: req.adminActor!.actorId,
+          actorName: req.adminActor!.actorName
+        },
+        reason
+      );
       return res.json({
         success: true,
-        message: `تم استيراد ${data.length} سياق بنجاح`,
-        data
+        message: `تم استيراد ${report.importedCount} سياق بنجاح${
+          report.rejectedCount > 0 ? ` ورُفض ${report.rejectedCount}` : ''
+        }`,
+        data: report.accepted,
+        accepted: report.accepted,
+        rejected: report.rejected,
+        report
       });
     } catch (err: any) {
       return res.status(err?.statusCode || 400).json({
@@ -207,6 +217,7 @@ adminGeofencesRouter.put(
       return res.json({
         success: true,
         message: 'تم تحديث السياق الجغرافي بنجاح',
+        warnings: data.warnings,
         data
       });
     } catch (err: any) {
@@ -273,7 +284,8 @@ adminGeofencesRouter.post(
     } catch (err: any) {
       return res.status(err?.statusCode || 400).json({
         success: false,
-        message: err?.message || 'تعذر تحديث الأعضاء'
+        message: err?.message || 'تعذر تحديث الأعضاء',
+        invalidMembers: err?.report
       });
     }
   }
