@@ -112,6 +112,10 @@ interface PortalJob {
   eligibleDriverIds?: string[];
   eligibleVehicleIds?: string[];
   ineligibilityReasons?: string[];
+  warnings?: string[];
+  warningsAr?: string[];
+  warningsEn?: string[];
+  rank?: number;
 }
 
 interface PortalMeData {
@@ -847,12 +851,12 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               <div className="bg-white rounded-2xl border border-[#E5E7EB] p-8 text-center space-y-2">
                 <Package className="w-10 h-10 text-gray-300 mx-auto" />
                 <p className="text-sm font-black text-[#1F2328]">
-                  {isAr ? 'لا توجد مهام متاحة حالياً في نطاقك' : 'No open jobs in your coverage zones right now'}
+                  {t.partnerPortalNoJobsInRegion}
                 </p>
                 <p className="text-xs text-[#6B7280]">
                   {isAr
-                    ? 'تأكد من تفعيل حالة التوفر وستظهر هنا الطلبات المفتوحة فور اعتمادها.'
-                    : 'Keep your availability online to receive newly approved platform orders.'}
+                    ? 'تأكد من تفعيل حالة التوفر وستظهر هنا الطلبات المتاحة في نطاق سياجاتك الجغرافية فور اعتمادها.'
+                    : 'Keep your availability online to receive newly approved jobs within your geofence coverage.'}
                 </p>
               </div>
             ) : (
@@ -998,6 +1002,18 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                                 </option>
                               ))}
                             </select>
+                          </div>
+                        )}
+
+                        {((isAr ? job.warningsAr : job.warningsEn) || job.warnings || []).length > 0 && (
+                          <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold space-y-0.5">
+                            <div className="flex items-center gap-1 font-black">
+                              <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
+                              <span>{isAr ? 'تنبيه سياج جغرافي:' : 'Geofence Warning:'}</span>
+                            </div>
+                            {((isAr ? job.warningsAr : job.warningsEn) || job.warnings || []).map((w, i) => (
+                              <div key={i}>• {w}</div>
+                            ))}
                           </div>
                         )}
 

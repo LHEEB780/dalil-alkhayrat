@@ -34,13 +34,31 @@ adminDispatchRouter.get(
           typeof req.query.governorateId === 'string' ? req.query.governorateId : undefined,
         partnerId: typeof req.query.partnerId === 'string' ? req.query.partnerId : undefined,
         search: typeof req.query.search === 'string' ? req.query.search : undefined,
-        staleOnly: req.query.staleOnly === 'true'
+        staleOnly: req.query.staleOnly === 'true',
+        fenceFilter:
+          typeof req.query.fenceFilter === 'string' ? req.query.fenceFilter : undefined
       });
       return res.json({ success: true, data });
     } catch (err: any) {
       return res.status(err?.statusCode || 400).json({
         success: false,
         message: err?.message || 'تعذر جلب مهام التوصيل'
+      });
+    }
+  }
+);
+
+adminDispatchRouter.get(
+  '/jobs/:id/eligible-drivers',
+  requirePermission('dispatch.view'),
+  (req: Request, res: Response) => {
+    try {
+      const data = db.getEligibleDriversForJob(req.params.id);
+      return res.json({ success: true, data });
+    } catch (err: any) {
+      return res.status(err?.statusCode || 404).json({
+        success: false,
+        message: err?.message || 'مهمة التوصيل غير موجودة'
       });
     }
   }
@@ -71,6 +89,7 @@ adminDispatchRouter.post(
         jobId: req.params.id,
         driverId: String(req.body?.driverId || ''),
         vehicleId: typeof req.body?.vehicleId === 'string' ? req.body.vehicleId : undefined,
+        override: Boolean(req.body?.override ?? req.body?.fenceOverride),
         reason: String(req.body?.reason || ''),
         actor: {
           actorId: req.adminActor!.actorId,
@@ -79,7 +98,9 @@ adminDispatchRouter.post(
       });
       return res.json({
         success: true,
-        message: 'تم إسناد مهمة التوصيل بنجاح',
+        message: data.fenceOverride
+          ? 'تم إسناد مهمة التوصيل بنجاح مع تجاوز السياج الجغرافي'
+          : 'تم إسناد مهمة التوصيل بنجاح',
         data
       });
     } catch (err: any) {

@@ -93,6 +93,7 @@ import {
   getDeliveryOptionsForSupplier,
   getRequiredTemperatureForStorageTypes,
   isVehicleSuitable,
+  OutsideCoveragePolicy,
   ProductStorageKind,
   VEHICLE_CLASS_LABELS
 } from '../../shared/deliveryRules.ts';
@@ -144,6 +145,13 @@ import {
   parseGeoJSONFencesWithReport,
   fencesToGeoJSON
 } from '../../shared/geofence.ts';
+import {
+  computeJobFenceSummary,
+  doesFenceMatchJobPoints,
+  evaluateFenceEligibility,
+  FenceEligibilityReason,
+  JobFencePoints
+} from '../../shared/geofenceDispatch.ts';
 import {
   applyProductFilters,
   scoreAndFilterProductsBySearch,
@@ -274,6 +282,7 @@ class AppDataStore {
     this.ensureSubOrderHistories();
     this.ensureSupplierDeliveryDefaults();
     this.ensureDeliveryDriverDefaults();
+    this.ensureInitialJobFenceMatches();
   }
 
   private ensureDeliveryDriverDefaults() {
@@ -8806,6 +8815,7 @@ class AppDataStore {
     codAllowedForPartners?: boolean;
     staleOpenJobMinutes?: number;
     maxActiveJobsPerDriver?: number;
+    outsideCoveragePolicy?: OutsideCoveragePolicy;
     vehicleClassDefaults?: DeliveryPlatformSettings['vehicleClassDefaults'];
     reason: string;
     actor: { actorId: string; actorName: string };
@@ -8840,6 +8850,17 @@ class AppDataStore {
         1,
         Math.min(20, Math.round(Number(params.maxActiveJobsPerDriver) || 3))
       );
+    }
+    if (params.outsideCoveragePolicy !== undefined) {
+      if (
+        params.outsideCoveragePolicy !== 'admin_only' &&
+        params.outsideCoveragePolicy !== 'allow_with_warning'
+      ) {
+        const err: any = new Error('سياسة المهام خارج التغطية غير صالحة');
+        err.statusCode = 400;
+        throw err;
+      }
+      this.deliveryPlatformSettings.outsideCoveragePolicy = params.outsideCoveragePolicy;
     }
     if (Array.isArray(params.vehicleClassDefaults) && params.vehicleClassDefaults.length > 0) {
       this.deliveryPlatformSettings.vehicleClassDefaults = params.vehicleClassDefaults;
@@ -9191,13 +9212,17 @@ class AppDataStore {
         name: supplier?.companyName || order.supplierName,
         phone: supplier?.phone || '',
         city: supplier?.city || '',
-        address: supplier?.address || supplier?.city || ''
+        address: supplier?.address || supplier?.city || '',
+        lat: supplier?.pickupLocation?.lat,
+        lng: supplier?.pickupLocation?.lng
       },
       dropoff: {
         name: store?.name || order.storeName,
         phone: store?.phone || order.storePhone,
         city: store?.city || order.storeCity,
-        address: [store?.district, store?.address || order.storeAddress].filter(Boolean).join(' - ')
+        address: [store?.district, store?.address || order.storeAddress].filter(Boolean).join(' - '),
+        lat: store?.location?.lat,
+        lng: store?.location?.lng
       },
       unitsCount,
       requiredTemperature,
@@ -9210,6 +9235,7 @@ class AppDataStore {
       createdAt: nowIso,
       history
     };
+    job.fenceMatch = this.computeJobFenceMatch(job, { forceRecompute: true });
 
     if (zoneInfo.deliveryZoneId) {
       order.deliveryZoneId = zoneInfo.deliveryZoneId;
@@ -9242,19 +9268,30 @@ class AppDataStore {
     vehicle?: DeliveryVehicle
   ): {
     eligible: boolean;
+    nonFenceEligible: boolean;
+    fenceBlocked: boolean;
+    canOverrideFence: boolean;
+    status: 'eligible' | 'warning' | 'blocked';
     reasonsAr: string[];
     reasonsEn: string[];
+    fenceReasonsAr: string[];
+    fenceReasonsEn: string[];
+    warningsAr: string[];
+    warningsEn: string[];
+    fenceReasons: FenceEligibilityReason[];
+    matchedFenceIds: string[];
+    rank: number;
     activeJobsCount: number;
     maxActiveJobs: number;
   } {
-    const reasonsAr: string[] = [];
-    const reasonsEn: string[] = [];
+    const nonFenceReasonsAr: string[] = [];
+    const nonFenceReasonsEn: string[] = [];
     const maxActiveJobs = this.deliveryPlatformSettings.maxActiveJobsPerDriver ?? 3;
     const activeJobsCount = this.getDriverActiveJobsCount(driver.id, job.id);
 
     if (driver.accountStatus !== 'active') {
-      reasonsAr.push(`حالة السائق (${driver.accountStatus}) غير نشطة`);
-      reasonsEn.push(`Driver account status is ${driver.accountStatus}`);
+      nonFenceReasonsAr.push(`حالة السائق (${driver.accountStatus}) غير نشطة`);
+      nonFenceReasonsEn.push(`Driver account status is ${driver.accountStatus}`);
     }
 
     const partner =
@@ -9263,45 +9300,47 @@ class AppDataStore {
         : undefined;
     if (driver.providerType === 'partner') {
       if (!partner) {
-        reasonsAr.push('الشريك المرتبط بالسائق غير موجود');
-        reasonsEn.push('Linked partner not found');
+        nonFenceReasonsAr.push('الشريك المرتبط بالسائق غير موجود');
+        nonFenceReasonsEn.push('Linked partner not found');
       } else if (partner.accountStatus !== 'active') {
-        reasonsAr.push(`حساب الشريك (${partner.name}) غير نشط (${partner.accountStatus})`);
-        reasonsEn.push(`Partner status is ${partner.accountStatus}`);
+        nonFenceReasonsAr.push(`حساب الشريك (${partner.name}) غير نشط (${partner.accountStatus})`);
+        nonFenceReasonsEn.push(`Partner status is ${partner.accountStatus}`);
       }
     }
 
     if ((driver.availability || 'online') !== 'online') {
-      reasonsAr.push('السائق غير متصل حالياً (Offline)');
-      reasonsEn.push('Driver is currently offline');
+      nonFenceReasonsAr.push('السائق غير متصل حالياً (Offline)');
+      nonFenceReasonsEn.push('Driver is currently offline');
     }
 
     if (activeJobsCount >= maxActiveJobs) {
-      reasonsAr.push(`وصل السائق للحد الأقصى من المهام النشطة (${activeJobsCount}/${maxActiveJobs})`);
-      reasonsEn.push(`Driver reached max active jobs (${activeJobsCount}/${maxActiveJobs})`);
+      nonFenceReasonsAr.push(
+        `وصل السائق للحد الأقصى من المهام النشطة (${activeJobsCount}/${maxActiveJobs})`
+      );
+      nonFenceReasonsEn.push(`Driver reached max active jobs (${activeJobsCount}/${maxActiveJobs})`);
     }
 
     if (!vehicle) {
-      reasonsAr.push('لا توجد مركبة مخصصة لهذا السائق');
-      reasonsEn.push('No vehicle selected or assigned for this driver');
+      nonFenceReasonsAr.push('لا توجد مركبة مخصصة لهذا السائق');
+      nonFenceReasonsEn.push('No vehicle selected or assigned for this driver');
     } else {
       if (vehicle.status !== 'active') {
-        reasonsAr.push(`المركبة (${vehicle.plateNumber}) غير نشطة (${vehicle.status})`);
-        reasonsEn.push(`Vehicle ${vehicle.plateNumber} status is ${vehicle.status}`);
+        nonFenceReasonsAr.push(`المركبة (${vehicle.plateNumber}) غير نشطة (${vehicle.status})`);
+        nonFenceReasonsEn.push(`Vehicle ${vehicle.plateNumber} status is ${vehicle.status}`);
       }
       if (driver.providerType === 'partner' && vehicle.partnerId !== driver.partnerId) {
-        reasonsAr.push('المركبة لا تعود لنفس شريك التوصيل');
-        reasonsEn.push('Vehicle does not belong to the partner');
+        nonFenceReasonsAr.push('المركبة لا تعود لنفس شريك التوصيل');
+        nonFenceReasonsEn.push('Vehicle does not belong to the partner');
       }
       if (driver.providerType === 'platform' && vehicle.ownerType !== 'platform') {
-        reasonsAr.push('سائق المنصة يجب أن يستخدم مركبة تابعة لأسطول المنصة');
-        reasonsEn.push('Platform driver must use a platform-owned vehicle');
+        nonFenceReasonsAr.push('سائق المنصة يجب أن يستخدم مركبة تابعة لأسطول المنصة');
+        nonFenceReasonsEn.push('Platform driver must use a platform-owned vehicle');
       }
       if ((vehicle.capacityUnits || 0) < job.unitsCount) {
-        reasonsAr.push(
+        nonFenceReasonsAr.push(
           `سعة المركبة (${vehicle.capacityUnits} وحدة) أقل من حمولة المهمة (${job.unitsCount} وحدة)`
         );
-        reasonsEn.push(
+        nonFenceReasonsEn.push(
           `Vehicle capacity (${vehicle.capacityUnits}) is below required (${job.unitsCount} units)`
         );
       }
@@ -9313,27 +9352,13 @@ class AppDataStore {
         }) &&
         (vehicle.capacityUnits || 0) >= job.unitsCount
       ) {
-        reasonsAr.push(
+        nonFenceReasonsAr.push(
           `المركبة لا تدعم سلسلة التبريد المطلوبة (${job.requiredTemperature})`
         );
-        reasonsEn.push(
+        nonFenceReasonsEn.push(
           `Vehicle does not support required temperature (${job.requiredTemperature})`
         );
       }
-    }
-
-    // Coverage check (Zone / Governorate)
-    const zoneMatch = job.deliveryZoneId
-      ? driver.serviceZoneIds.includes(job.deliveryZoneId)
-      : driver.governorateId === job.governorateId;
-    const partnerZoneMatch = partner
-      ? job.deliveryZoneId
-        ? partner.serviceZoneIds.includes(job.deliveryZoneId)
-        : partner.governorateId === job.governorateId
-      : true;
-    if (!zoneMatch || !partnerZoneMatch) {
-      reasonsAr.push('المهمة خارج نطاق المناطق الجغرافية المفعلة للسائق/الشريك');
-      reasonsEn.push('Job zone is outside driver/partner coverage areas');
     }
 
     // COD policy check for partner drivers
@@ -9342,21 +9367,91 @@ class AppDataStore {
       driver.providerType === 'partner' &&
       !this.deliveryPlatformSettings.codAllowedForPartners
     ) {
-      reasonsAr.push('الدفع عند الاستلام (COD) غير مفعل لشركاء التوصيل حسب إعدادات المنصة');
-      reasonsEn.push('COD delivery is disabled for partners in platform settings');
+      nonFenceReasonsAr.push('الدفع عند الاستلام (COD) غير مفعل لشركاء التوصيل حسب إعدادات المنصة');
+      nonFenceReasonsEn.push('COD delivery is disabled for partners in platform settings');
     }
 
+    // Geofencing check replaces legacy serviceZoneIds check when >= 1 active geofence exists
+    const fenceEval = evaluateFenceEligibility({
+      job,
+      jobPoints: this.resolveJobPoints(job),
+      actor: {
+        partnerId: driver.partnerId,
+        driverId: driver.id,
+        vehicleId: vehicle?.id || driver.assignedVehicleId
+      },
+      fences: this.geofences,
+      outsideCoveragePolicy: this.deliveryPlatformSettings.outsideCoveragePolicy || 'admin_only'
+    });
+
+    const legacyZoneReasonsAr: string[] = [];
+    const legacyZoneReasonsEn: string[] = [];
+    if (!fenceEval.hasActiveFences) {
+      const zoneMatch = job.deliveryZoneId
+        ? driver.serviceZoneIds.includes(job.deliveryZoneId)
+        : driver.governorateId === job.governorateId;
+      const partnerZoneMatch = partner
+        ? job.deliveryZoneId
+          ? partner.serviceZoneIds.includes(job.deliveryZoneId)
+          : partner.governorateId === job.governorateId
+        : true;
+      if (!zoneMatch || !partnerZoneMatch) {
+        legacyZoneReasonsAr.push('المهمة خارج نطاق المناطق الجغرافية المفعلة للسائق/الشريك');
+        legacyZoneReasonsEn.push('Job zone is outside driver/partner coverage areas');
+      }
+    }
+
+    const fenceBlockReasons = fenceEval.reasons.filter((r) => r.severity === 'block');
+    const fenceReasonsAr = fenceBlockReasons.map((r) => r.ar);
+    const fenceReasonsEn = fenceBlockReasons.map((r) => r.en);
+
+    const nonFenceEligible =
+      nonFenceReasonsAr.length === 0 && legacyZoneReasonsAr.length === 0;
+    const fenceBlocked = fenceEval.hasActiveFences && fenceEval.blocked;
+    const reasonsAr = [...nonFenceReasonsAr, ...legacyZoneReasonsAr, ...fenceReasonsAr];
+    const reasonsEn = [...nonFenceReasonsEn, ...legacyZoneReasonsEn, ...fenceReasonsEn];
+    const eligible = reasonsAr.length === 0;
+    const canOverrideFence = nonFenceEligible && fenceBlocked;
+
+    const status: 'eligible' | 'warning' | 'blocked' = !eligible
+      ? 'blocked'
+      : fenceEval.warningsAr.length > 0
+      ? 'warning'
+      : 'eligible';
+
+    const rank = eligible
+      ? fenceEval.rank
+      : canOverrideFence
+      ? 0
+      : -100;
+
     return {
-      eligible: reasonsAr.length === 0,
+      eligible,
+      nonFenceEligible,
+      fenceBlocked,
+      canOverrideFence,
+      status,
       reasonsAr,
       reasonsEn,
+      fenceReasonsAr,
+      fenceReasonsEn,
+      warningsAr: fenceEval.warningsAr,
+      warningsEn: fenceEval.warningsEn,
+      fenceReasons: fenceEval.reasons,
+      matchedFenceIds: fenceEval.matchedFenceIds,
+      rank,
       activeJobsCount,
       maxActiveJobs
     };
   }
 
-  private inferDefaultCoords(city?: string, areaText?: string, zoneId?: string): { lat: number; lng: number } {
-    const text = `${city || ''} ${areaText || ''} ${zoneId || ''}`.toLowerCase();
+  private tryInferDefaultCoords(
+    city?: string,
+    areaText?: string,
+    zoneId?: string
+  ): { lat: number; lng: number } | null {
+    const text = `${city || ''} ${areaText || ''} ${zoneId || ''}`.toLowerCase().trim();
+    if (!text) return null;
     if (text.includes('كوفة') || text.includes('kufa')) {
       return { lat: 32.03, lng: 44.415 };
     }
@@ -9384,43 +9479,123 @@ class AppDataStore {
     if (text.includes('شورجة') || text.includes('shorja')) {
       return { lat: 33.3385, lng: 44.3945 };
     }
-    return { lat: 33.3152, lng: 44.3661 };
+    if (text.includes('بابل') || text.includes('حلة') || text.includes('babil') || text.includes('hilla')) {
+      return { lat: 32.4637, lng: 44.4196 };
+    }
+    if (text.includes('بغداد') || text.includes('baghdad')) {
+      return { lat: 33.3152, lng: 44.3661 };
+    }
+    return null;
   }
 
-  private computeJobFenceMatch(job: DeliveryJob): DeliveryJob['fenceMatch'] {
-    if (job.fenceMatch) return job.fenceMatch;
+  private inferDefaultCoords(city?: string, areaText?: string, zoneId?: string): { lat: number; lng: number } {
+    return this.tryInferDefaultCoords(city, areaText, zoneId) || { lat: 33.3152, lng: 44.3661 };
+  }
+
+  private resolveJobPoints(job: DeliveryJob): JobFencePoints {
     const store = this.stores.find((s) => s.id === job.storeId);
-    const point =
-      store?.location && typeof store.location.lat === 'number' && typeof store.location.lng === 'number'
-        ? { lat: store.location.lat, lng: store.location.lng }
-        : this.inferDefaultCoords(job.dropoff?.city || store?.city, job.dropoff?.address || store?.district, job.deliveryZoneId);
+    const supplier = this.suppliers.find((s) => s.id === job.supplierId);
 
+    let dropoff: { lat: number; lng: number } | null = null;
+    if (job.dropoff && (job.dropoff.lat === null || job.dropoff.lng === null)) {
+      dropoff = null;
+    } else if (
+      typeof job.dropoff?.lat === 'number' &&
+      typeof job.dropoff?.lng === 'number' &&
+      Number.isFinite(job.dropoff.lat) &&
+      Number.isFinite(job.dropoff.lng)
+    ) {
+      dropoff = { lat: job.dropoff.lat, lng: job.dropoff.lng };
+    } else if (
+      store?.location &&
+      typeof store.location.lat === 'number' &&
+      typeof store.location.lng === 'number'
+    ) {
+      dropoff = { lat: store.location.lat, lng: store.location.lng };
+    } else {
+      dropoff = this.tryInferDefaultCoords(
+        job.dropoff?.city || store?.city,
+        job.dropoff?.address || store?.district,
+        job.deliveryZoneId
+      );
+    }
+
+    let pickup: { lat: number; lng: number } | null = null;
+    if (job.pickup && (job.pickup.lat === null || job.pickup.lng === null)) {
+      pickup = null;
+    } else if (
+      typeof job.pickup?.lat === 'number' &&
+      typeof job.pickup?.lng === 'number' &&
+      Number.isFinite(job.pickup.lat) &&
+      Number.isFinite(job.pickup.lng)
+    ) {
+      pickup = { lat: job.pickup.lat, lng: job.pickup.lng };
+    } else if (
+      supplier?.pickupLocation &&
+      typeof supplier.pickupLocation.lat === 'number' &&
+      typeof supplier.pickupLocation.lng === 'number'
+    ) {
+      pickup = { lat: supplier.pickupLocation.lat, lng: supplier.pickupLocation.lng };
+    } else {
+      pickup = this.tryInferDefaultCoords(
+        job.pickup?.city || supplier?.city,
+        job.pickup?.address || supplier?.address
+      );
+    }
+
+    return { pickup, dropoff };
+  }
+
+  private computeJobFenceMatch(
+    job: DeliveryJob,
+    opts?: { forceRecompute?: boolean }
+  ): NonNullable<DeliveryJob['fenceMatch']> {
+    if (!opts?.forceRecompute && job.fenceMatch) return job.fenceMatch;
+    return computeJobFenceSummary({
+      jobPoints: this.resolveJobPoints(job),
+      fences: this.geofences,
+      outsideCoveragePolicy: this.deliveryPlatformSettings.outsideCoveragePolicy || 'admin_only'
+    });
+  }
+
+  private ensureInitialJobFenceMatches() {
+    for (const job of this.deliveryJobs) {
+      if (!job.fenceMatch) {
+        job.fenceMatch = this.computeJobFenceMatch(job, { forceRecompute: true });
+      }
+    }
+  }
+
+  /** Recalculate fenceMatch ONLY for open jobs; in-progress and completed jobs stay untouched */
+  private recalculateOpenJobsFenceMatch() {
+    for (const job of this.deliveryJobs) {
+      if (job.status === 'open') {
+        job.fenceMatch = this.computeJobFenceMatch(job, { forceRecompute: true });
+      }
+    }
+  }
+
+  private isJobBlockedForAllDrivers(job: DeliveryJob): boolean {
     const activeFences = this.geofences.filter((f) => f.status === 'active');
-    const matches = findFencesForPoint(point, activeFences);
-
-    if (matches.length === 0) {
-      return {
-        fenceId: '',
-        fenceName: '',
-        status: 'outside'
-      };
-    }
-
-    const restricted = matches.find((f) => f.purpose === 'restricted' || f.enforcement === 'strict_block');
-    if (restricted) {
-      return {
-        fenceId: restricted.id,
-        fenceName: restricted.nameAr,
-        status: 'warning'
-      };
-    }
-
-    const primary = matches[0];
-    return {
-      fenceId: primary.id,
-      fenceName: primary.nameAr,
-      status: 'inside'
-    };
+    if (activeFences.length === 0) return false;
+    const activeDrivers = this.deliveryDrivers.filter((d) => d.accountStatus === 'active');
+    if (activeDrivers.length === 0) return true;
+    const jobPoints = this.resolveJobPoints(job);
+    const outsidePolicy = this.deliveryPlatformSettings.outsideCoveragePolicy || 'admin_only';
+    return activeDrivers.every((drv) => {
+      const evalRes = evaluateFenceEligibility({
+        job,
+        jobPoints,
+        actor: {
+          partnerId: drv.partnerId,
+          driverId: drv.id,
+          vehicleId: drv.assignedVehicleId
+        },
+        fences: this.geofences,
+        outsideCoveragePolicy: outsidePolicy
+      });
+      return evalRes.blocked;
+    });
   }
 
   private enrichDeliveryJob(job: DeliveryJob, opts?: { sanitizeForPortal?: boolean }) {
@@ -9446,10 +9621,13 @@ class AppDataStore {
     );
     const isStaleOpen = job.status === 'open' && minutesOpen > staleMinutes;
     const fenceMatch = this.computeJobFenceMatch(job);
+    const isBlockedForAllDrivers =
+      job.status === 'open' ? this.isJobBlockedForAllDrivers(job) : false;
 
     const base: any = {
       ...job,
       fenceMatch,
+      isBlockedForAllDrivers,
       governorateNameAr: gov?.nameAr || job.governorateId,
       governorateNameEn: gov?.nameEn || job.governorateId,
       zoneNameAr: zone?.nameAr || job.deliveryZoneId || '',
@@ -9494,6 +9672,18 @@ class AppDataStore {
     const failed = this.deliveryJobs.filter((j) => j.status === 'failed');
     const cancelled = this.deliveryJobs.filter((j) => j.status === 'cancelled');
 
+    const hasActiveFences = this.geofences.some((f) => f.status === 'active');
+    const outsideCoverageCount = hasActiveFences
+      ? openJobs.filter((j) => {
+          const fm = this.computeJobFenceMatch(j);
+          return fm.status === 'outside' || fm.outsideCoverage;
+        }).length
+      : 0;
+    const blockedForAllDriversCount = hasActiveFences
+      ? openJobs.filter((j) => this.isJobBlockedForAllDrivers(j)).length
+      : 0;
+    const fenceOverridesCount = this.deliveryJobs.filter((j) => Boolean(j.fenceOverride)).length;
+
     const ordersEligibleToConvert = this.subOrders.filter(
       (o) =>
         o.deliveryType !== 'platform_driver' &&
@@ -9517,6 +9707,10 @@ class AppDataStore {
       deliveredToday: deliveredToday.length,
       failed: failed.length,
       cancelled: cancelled.length,
+      outsideCoverageCount,
+      blockedForAllDriversCount,
+      fenceOverridesCount,
+      hasActiveFences,
       ordersEligibleToConvert,
       platformOrdersMissingJob
     };
@@ -9528,6 +9722,7 @@ class AppDataStore {
     partnerId?: string;
     search?: string;
     staleOnly?: boolean;
+    fenceFilter?: string;
   }) {
     const all = this.deliveryJobs.map((j) => this.enrichDeliveryJob(j));
     const counts = this.getAdminDispatchSummary();
@@ -9555,6 +9750,15 @@ class AppDataStore {
 
     if (params?.staleOnly) {
       filtered = filtered.filter((j) => j.isStaleOpen);
+    }
+    if (params?.fenceFilter === 'outside_coverage') {
+      filtered = filtered.filter(
+        (j) => j.fenceMatch?.status === 'outside' || j.fenceMatch?.outsideCoverage
+      );
+    } else if (params?.fenceFilter === 'blocked') {
+      filtered = filtered.filter((j) => Boolean(j.isBlockedForAllDrivers));
+    } else if (params?.fenceFilter === 'overridden') {
+      filtered = filtered.filter((j) => Boolean(j.fenceOverride));
     }
     if (params?.governorateId && params.governorateId !== 'all') {
       filtered = filtered.filter((j) => j.governorateId === params.governorateId);
@@ -9604,16 +9808,13 @@ class AppDataStore {
     };
   }
 
-  getAdminDispatchJobDetail(jobId: string) {
+  getEligibleDriversForJob(jobId: string) {
     const job = this.deliveryJobs.find((j) => j.id === jobId);
     if (!job) {
       const err: any = new Error('مهمة التوصيل غير موجودة');
       err.statusCode = 404;
       throw err;
     }
-
-    const enrichedJob = this.enrichDeliveryJob(job);
-    const subOrder = this.subOrders.find((o) => o.id === job.subOrderId) || null;
 
     const driverCandidates = this.deliveryDrivers.map((drv) => {
       const partner = drv.partnerId
@@ -9643,7 +9844,30 @@ class AppDataStore {
       };
     });
 
-    driverCandidates.sort((a, b) => Number(b.eligibility.eligible) - Number(a.eligibility.eligible));
+    driverCandidates.sort((a, b) => {
+      if (a.eligibility.rank !== b.eligibility.rank) {
+        return b.eligibility.rank - a.eligibility.rank;
+      }
+      if (a.eligibility.eligible !== b.eligibility.eligible) {
+        return Number(b.eligibility.eligible) - Number(a.eligibility.eligible);
+      }
+      return Number(b.eligibility.canOverrideFence) - Number(a.eligibility.canOverrideFence);
+    });
+
+    return driverCandidates;
+  }
+
+  getAdminDispatchJobDetail(jobId: string) {
+    const job = this.deliveryJobs.find((j) => j.id === jobId);
+    if (!job) {
+      const err: any = new Error('مهمة التوصيل غير موجودة');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const enrichedJob = this.enrichDeliveryJob(job);
+    const subOrder = this.subOrders.find((o) => o.id === job.subOrderId) || null;
+    const driverCandidates = this.getEligibleDriversForJob(jobId);
 
     const auditLogs = this.auditLogs
       .filter(
@@ -9666,6 +9890,7 @@ class AppDataStore {
     jobId: string;
     driverId: string;
     vehicleId?: string;
+    override?: boolean;
     reason: string;
     actor: { actorId: string; actorName: string };
   }) {
@@ -9697,8 +9922,19 @@ class AppDataStore {
       : undefined;
 
     const evalResult = this.evaluateDriverVehicleForJob(job, driver, vehicle);
-    if (!evalResult.eligible) {
-      const err: any = new Error(evalResult.reasonsAr.join('؛ '));
+    if (!evalResult.nonFenceEligible) {
+      const nonFenceErrors = evalResult.reasonsAr.filter(
+        (r) => !evalResult.fenceReasonsAr.includes(r)
+      );
+      const err: any = new Error((nonFenceErrors.length > 0 ? nonFenceErrors : evalResult.reasonsAr).join('؛ '));
+      err.statusCode = 400;
+      throw err;
+    }
+    const isFenceOverride = evalResult.fenceBlocked;
+    if (isFenceOverride && !params.override) {
+      const err: any = new Error(
+        `السائق محجوب بواسطة السياج الجغرافي: ${evalResult.fenceReasonsAr.join('؛ ')} — يلزم تفعيل تجاوز السياج مع ذكر السبب`
+      );
       err.statusCode = 400;
       throw err;
     }
@@ -9707,8 +9943,12 @@ class AppDataStore {
       status: job.status,
       assignedPartnerId: job.assignedPartnerId || null,
       assignedDriverId: job.assignedDriverId || null,
-      assignedVehicleId: job.assignedVehicleId || null
+      assignedVehicleId: job.assignedVehicleId || null,
+      fenceOverride: job.fenceOverride || null
     };
+
+    // Snapshot fenceMatch before leaving 'open'
+    job.fenceMatch = this.computeJobFenceMatch(job);
 
     // Pass through centralized SubOrder state engine
     this.transitionSubOrder({
@@ -9721,7 +9961,9 @@ class AppDataStore {
         actorName: params.actor.actorName
       },
       reason: cleanReason,
-      extraHistoryNote: `توزيع المهمة (${job.id}) عبر لوحة التوزيع للمركبة ${vehicle!.plateNumber}`
+      extraHistoryNote: isFenceOverride
+        ? `توزيع المهمة (${job.id}) عبر لوحة التوزيع بتجاوز السياج الجغرافي للمركبة ${vehicle!.plateNumber}`
+        : `توزيع المهمة (${job.id}) عبر لوحة التوزيع للمركبة ${vehicle!.plateNumber}`
     });
 
     const nowIso = new Date().toISOString();
@@ -9731,30 +9973,47 @@ class AppDataStore {
     job.assignedVehicleId = vehicle!.id;
     job.assignedAt = nowIso;
     job.attempts = (job.attempts || 0) + 1;
+    if (isFenceOverride) {
+      job.fenceOverride = {
+        by: params.actor.actorId,
+        byName: params.actor.actorName,
+        reason: cleanReason,
+        at: nowIso
+      };
+    } else {
+      job.fenceOverride = undefined;
+    }
     job.history.push({
       status: 'assigned',
       at: nowIso,
       actorType: 'admin',
       actorId: params.actor.actorId,
       actorName: params.actor.actorName,
-      note: `إسناد إداري إلى ${driver.name} (${vehicle!.plateNumber}) — ${cleanReason}`
+      note: isFenceOverride
+        ? `[تجاوز السياج الجغرافي] إسناد إداري إلى ${driver.name} (${vehicle!.plateNumber}) — ${cleanReason}`
+        : `إسناد إداري إلى ${driver.name} (${vehicle!.plateNumber}) — ${cleanReason}`
     });
 
     this.recordAudit({
       at: nowIso,
       actorId: params.actor.actorId,
       actorName: params.actor.actorName,
-      action: 'dispatch.assign_job',
+      action: isFenceOverride ? 'dispatch.assign_job_override' : 'dispatch.assign_job',
       entityType: 'delivery_job',
       entityId: job.id,
-      summaryAr: `توزيع مهمة التوصيل (${job.id}) إلى ${driver.name}`,
-      summaryEn: `Assigned delivery job ${job.id} to ${driver.name}`,
+      summaryAr: isFenceOverride
+        ? `توزيع مهمة التوصيل (${job.id}) إلى ${driver.name} مع تجاوز السياج الجغرافي`
+        : `توزيع مهمة التوصيل (${job.id}) إلى ${driver.name}`,
+      summaryEn: isFenceOverride
+        ? `Assigned delivery job ${job.id} to ${driver.name} with geofence override`
+        : `Assigned delivery job ${job.id} to ${driver.name}`,
       before,
       after: {
         status: job.status,
         assignedPartnerId: job.assignedPartnerId || null,
         assignedDriverId: job.assignedDriverId,
-        assignedVehicleId: job.assignedVehicleId
+        assignedVehicleId: job.assignedVehicleId,
+        fenceOverride: job.fenceOverride || null
       },
       reason: cleanReason
     });
@@ -10242,32 +10501,45 @@ class AppDataStore {
 
   getAvailablePortalJobs(sessionToken: string) {
     const session = this.resolveDeliveryPortalSession(sessionToken);
+    const hasActiveFences = this.geofences.some((f) => f.status === 'active');
 
-    const activeDrivers = session.drivers.filter((d) => d.accountStatus === 'active');
-    const coveredZones = new Set<string>();
-    const coveredGovs = new Set<string>();
+    let openJobs: DeliveryJob[];
+    if (!hasActiveFences) {
+      // Legacy behavior strictly preserved when NO active geofences exist
+      const activeDrivers = session.drivers.filter((d) => d.accountStatus === 'active');
+      const coveredZones = new Set<string>();
+      const coveredGovs = new Set<string>();
 
-    if (session.partner) {
-      coveredGovs.add(session.partner.governorateId);
-      for (const z of session.partner.serviceZoneIds) coveredZones.add(z);
-    }
-    for (const d of activeDrivers) {
-      coveredGovs.add(d.governorateId);
-      for (const z of d.serviceZoneIds) coveredZones.add(z);
-    }
-
-    const openJobs = this.deliveryJobs.filter((j) => {
-      if (j.status !== 'open') return false;
-      if (j.deliveryZoneId && coveredZones.size > 0) {
-        return coveredZones.has(j.deliveryZoneId);
+      if (session.partner) {
+        coveredGovs.add(session.partner.governorateId);
+        for (const z of session.partner.serviceZoneIds) coveredZones.add(z);
       }
-      return coveredGovs.has(j.governorateId);
-    });
+      for (const d of activeDrivers) {
+        coveredGovs.add(d.governorateId);
+        for (const z of d.serviceZoneIds) coveredZones.add(z);
+      }
 
-    return openJobs.map((job) => {
+      openJobs = this.deliveryJobs.filter((j) => {
+        if (j.status !== 'open') return false;
+        if (j.deliveryZoneId && coveredZones.size > 0) {
+          return coveredZones.has(j.deliveryZoneId);
+        }
+        return coveredGovs.has(j.governorateId);
+      });
+    } else {
+      // Active geofences replace legacy serviceZoneIds pre-filtering
+      openJobs = this.deliveryJobs.filter((j) => j.status === 'open');
+    }
+
+    const results: any[] = [];
+    for (const job of openJobs) {
       const eligibleDriverIds: string[] = [];
       const eligibleVehicleIds = new Set<string>();
       const reasonsSet = new Set<string>();
+      const warningsArSet = new Set<string>();
+      const warningsEnSet = new Set<string>();
+      let bestRank = -1;
+      let anyFenceAllowed = !hasActiveFences;
 
       for (const drv of session.drivers) {
         const candidateVehicles = drv.assignedVehicleId
@@ -10277,9 +10549,21 @@ class AppDataStore {
         if (candidateVehicles.length === 0) {
           const ev = this.evaluateDriverVehicleForJob(job, drv, undefined);
           ev.reasonsAr.forEach((r) => reasonsSet.add(r));
+          if (!ev.fenceBlocked) {
+            anyFenceAllowed = true;
+            if (ev.rank > bestRank) bestRank = ev.rank;
+            ev.warningsAr.forEach((w) => warningsArSet.add(w));
+            ev.warningsEn.forEach((w) => warningsEnSet.add(w));
+          }
         } else {
           for (const veh of candidateVehicles) {
             const ev = this.evaluateDriverVehicleForJob(job, drv, veh);
+            if (!ev.fenceBlocked) {
+              anyFenceAllowed = true;
+              if (ev.rank > bestRank) bestRank = ev.rank;
+              ev.warningsAr.forEach((w) => warningsArSet.add(w));
+              ev.warningsEn.forEach((w) => warningsEnSet.add(w));
+            }
             if (ev.eligible) {
               drvEligible = true;
               eligibleVehicleIds.add(veh.id);
@@ -10291,14 +10575,35 @@ class AppDataStore {
         if (drvEligible) eligibleDriverIds.push(drv.id);
       }
 
-      return {
+      // Strict fence block: DO NOT return blocked jobs to the driver/partner portal
+      if (hasActiveFences && !anyFenceAllowed) {
+        continue;
+      }
+
+      const warningsAr = Array.from(warningsArSet);
+      const warningsEn = Array.from(warningsEnSet);
+
+      results.push({
         ...this.enrichDeliveryJob(job, { sanitizeForPortal: true }),
         canAccept: eligibleDriverIds.length > 0,
         eligibleDriverIds,
         eligibleVehicleIds: Array.from(eligibleVehicleIds),
-        ineligibilityReasons: eligibleDriverIds.length > 0 ? [] : Array.from(reasonsSet)
-      };
-    });
+        ineligibilityReasons: eligibleDriverIds.length > 0 ? [] : Array.from(reasonsSet),
+        warnings: warningsAr,
+        warningsAr,
+        warningsEn,
+        rank: bestRank < 0 ? 0 : bestRank
+      });
+    }
+
+    if (hasActiveFences) {
+      results.sort((a, b) => {
+        if ((b.rank || 0) !== (a.rank || 0)) return (b.rank || 0) - (a.rank || 0);
+        return Date.parse(b.createdAt) - Date.parse(a.createdAt);
+      });
+    }
+
+    return results;
   }
 
   acceptPortalJob(params: {
@@ -10341,10 +10646,18 @@ class AppDataStore {
 
     const evalResult = this.evaluateDriverVehicleForJob(job, driver, vehicle);
     if (!evalResult.eligible) {
+      if (evalResult.fenceBlocked) {
+        const err: any = new Error(evalResult.fenceReasonsAr.join('؛ '));
+        err.statusCode = 403;
+        throw err;
+      }
       const err: any = new Error(evalResult.reasonsAr.join('؛ '));
       err.statusCode = 400;
       throw err;
     }
+
+    // Freeze fenceMatch snapshot when leaving 'open'
+    job.fenceMatch = this.computeJobFenceMatch(job);
 
     const actorName = session.partner?.name || driver.name;
     this.transitionSubOrder({
@@ -10673,6 +10986,22 @@ class AppDataStore {
     return fence;
   }
 
+  getAdminGeofenceDetailWithStats(id: string) {
+    const fence = this.getAdminGeofenceDetail(id);
+    const openJobsInsideCount = this.deliveryJobs.filter((job) => {
+      if (job.status !== 'open') return false;
+      return doesFenceMatchJobPoints(fence, this.resolveJobPoints(job));
+    }).length;
+    const eligibleMembersCount = (fence.members || []).filter(
+      (m) => this.resolveAndValidateGeofenceMember(m).valid
+    ).length;
+    return {
+      ...fence,
+      openJobsInsideCount,
+      eligibleMembersCount
+    };
+  }
+
   createGeofence(
     payload: any,
     actor: { actorId: string; actorName: string }
@@ -10718,6 +11047,7 @@ class AppDataStore {
     tempFence.areaKm2 = calculateFenceArea(tempFence);
 
     this.geofences.push(tempFence);
+    this.recalculateOpenJobsFenceMatch();
     this.recordAudit({
       actorId: actor.actorId,
       actorName: actor.actorName,
@@ -10783,6 +11113,7 @@ class AppDataStore {
 
     fence.areaKm2 = calculateFenceArea(fence);
     fence.updatedAt = now;
+    this.recalculateOpenJobsFenceMatch();
 
     this.recordAudit({
       actorId: actor.actorId,
@@ -10806,6 +11137,7 @@ class AppDataStore {
     const before = JSON.parse(JSON.stringify(fence));
     fence.status = 'archived';
     fence.updatedAt = new Date().toISOString();
+    this.recalculateOpenJobsFenceMatch();
 
     this.recordAudit({
       actorId: actor.actorId,
@@ -10859,6 +11191,7 @@ class AppDataStore {
       }
       const before = JSON.parse(JSON.stringify(store));
       store.location = location;
+      this.recalculateOpenJobsFenceMatch();
       const matchingFences = findFencesForPoint(location, this.geofences);
       this.recordAudit({
         actorId: actor.actorId,
@@ -10882,6 +11215,7 @@ class AppDataStore {
       }
       const before = JSON.parse(JSON.stringify(supplier));
       supplier.pickupLocation = location;
+      this.recalculateOpenJobsFenceMatch();
       const matchingFences = findFencesForPoint(location, this.geofences);
       this.recordAudit({
         actorId: actor.actorId,
@@ -10911,6 +11245,7 @@ class AppDataStore {
       const { warnings: _warnings, ...cleanFence } = item;
       this.geofences.push(cleanFence);
     }
+    this.recalculateOpenJobsFenceMatch();
 
     this.recordAudit({
       actorId: actor.actorId,
@@ -11180,6 +11515,7 @@ class AppDataStore {
     const before = JSON.parse(JSON.stringify(fence));
     fence.members = validMembers;
     fence.updatedAt = new Date().toISOString();
+    this.recalculateOpenJobsFenceMatch();
 
     this.recordAudit({
       actorId: actor.actorId,

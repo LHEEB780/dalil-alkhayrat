@@ -524,6 +524,7 @@ adminDeliveryRouter.patch(
         freeDeliveryThresholdIQD: req.body?.freeDeliveryThresholdIQD,
         partnerCommissionPercent: req.body?.partnerCommissionPercent,
         codAllowedForPartners: req.body?.codAllowedForPartners,
+        outsideCoveragePolicy: req.body?.outsideCoveragePolicy,
         vehicleClassDefaults: req.body?.vehicleClassDefaults,
         reason: req.body?.reason,
         actor: {

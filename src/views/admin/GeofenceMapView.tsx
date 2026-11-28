@@ -31,7 +31,7 @@ import {
   Users,
   X
 } from 'lucide-react';
-import { Language } from '../../types/index.ts';
+import { Language, OutsideCoveragePolicy } from '../../types/index.ts';
 import { UserSession } from '../WelcomeAuthView.tsx';
 import { ConfirmWithReasonDialog } from '../../components/admin/ConfirmWithReasonDialog.tsx';
 import { ErrorBoundary } from '../../components/ErrorBoundary.tsx';
@@ -102,6 +102,12 @@ interface LocationsPayload {
     name: string;
     governorateId: string;
     providerType: 'platform' | 'partner';
+  }>;
+  deliveryPartners?: Array<{
+    id: string;
+    name: string;
+    governorateId: string;
+    type?: string;
   }>;
 }
 
@@ -549,11 +555,18 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
 
   // Confirm With Reason Dialog State
   const [dialogAction, setDialogAction] = useState<{
-    type: 'archive' | 'create' | 'update' | 'locate' | 'import' | 'members';
+    type: 'archive' | 'create' | 'update' | 'locate' | 'import' | 'members' | 'policy';
     title: string;
     description?: string;
     danger?: boolean;
     payload?: any;
+  } | null>(null);
+
+  // G3 Policy & Selected Fence Stats
+  const [outsideCoveragePolicy, setOutsideCoveragePolicy] = useState<OutsideCoveragePolicy>('admin_only');
+  const [selectedFenceStats, setSelectedFenceStats] = useState<{
+    openJobsInsideCount: number;
+    eligibleMembersCount: number;
   } | null>(null);
 
   // Simulator State
@@ -572,16 +585,18 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
     setLoading(true);
     setErrorMsg(null);
     try {
-      const [fRes, oRes, lRes] = await Promise.all([
+      const [fRes, oRes, lRes, sRes] = await Promise.all([
         fetch('/api/admin/geofences', { headers: ADMIN_HEADERS }),
         fetch('/api/admin/geofences/overlaps', { headers: ADMIN_HEADERS }),
-        fetch('/api/admin/geofences/locations', { headers: ADMIN_HEADERS })
+        fetch('/api/admin/geofences/locations', { headers: ADMIN_HEADERS }),
+        fetch('/api/admin/delivery/settings', { headers: ADMIN_HEADERS })
       ]);
 
-      const [fJson, oJson, lJson] = await Promise.all([
+      const [fJson, oJson, lJson, sJson] = await Promise.all([
         fRes.json().catch(() => ({})),
         oRes.json().catch(() => ({})),
-        lRes.json().catch(() => ({}))
+        lRes.json().catch(() => ({})),
+        sRes.json().catch(() => ({}))
       ]);
 
       if (!fRes.ok || !fJson?.success) {
@@ -598,8 +613,12 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
         setLocations({
           stores: lJson.data?.stores || [],
           suppliers: lJson.data?.suppliers || [],
-          drivers: lJson.data?.drivers || []
+          drivers: lJson.data?.drivers || [],
+          deliveryPartners: lJson.data?.deliveryPartners || []
         });
+      }
+      if (sRes.ok && sJson?.success && sJson.data?.outsideCoveragePolicy) {
+        setOutsideCoveragePolicy(sJson.data.outsideCoveragePolicy);
       }
     } catch {
       setErrorMsg(isAr ? 'تعذر الاتصال بخادم السياقات الجغرافية' : 'Failed to connect to geofence server');
@@ -611,6 +630,33 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Fetch G3 live stats when a fence is selected
+  useEffect(() => {
+    if (!selectedFence?.id) {
+      setSelectedFenceStats(null);
+      return;
+    }
+    let cancelled = false;
+    fetch(`/api/admin/geofences/${encodeURIComponent(selectedFence.id)}`, {
+      headers: ADMIN_HEADERS
+    })
+      .then((r) => r.json())
+      .then((json) => {
+        if (!cancelled && json?.success && json.data) {
+          setSelectedFenceStats({
+            openJobsInsideCount: json.data.openJobsInsideCount ?? 0,
+            eligibleMembersCount: json.data.eligibleMembersCount ?? 0
+          });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setSelectedFenceStats(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedFence?.id, fences]);
 
   // Keep detailFence synced after reloads
   useEffect(() => {
@@ -838,6 +884,15 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
           method: 'POST',
           headers: { ...ADMIN_HEADERS, 'Content-Type': 'application/json' },
           body: JSON.stringify({ members: act.payload.members, reason: act.reason })
+        });
+      } else if (act.type === 'policy' && act.payload?.outsideCoveragePolicy) {
+        res = await fetch('/api/admin/delivery/settings', {
+          method: 'PATCH',
+          headers: { ...ADMIN_HEADERS, 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            outsideCoveragePolicy: act.payload.outsideCoveragePolicy,
+            reason: act.reason
+          })
         });
       }
 
@@ -1080,6 +1135,79 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
           >
             <Plus className="w-4 h-4" />
             <span>{isAr ? 'سياج جغرافي جديد' : 'New Geofence'}</span>
+          </button>
+        </div>
+      </div>
+
+      {/* G3 Outside Coverage Policy Setting Strip */}
+      <div className="bg-white rounded-2xl border border-[#E5E7EB] p-4 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div className="space-y-0.5">
+          <div className="text-xs sm:text-sm font-extrabold text-[#221F1F] flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-[#00A046]" />
+            <span>
+              {isAr
+                ? 'سياسة المهام خارج نطاق جميع السياجات (G3)'
+                : 'Policy for Jobs Outside All Active Geofences (G3)'}
+            </span>
+          </div>
+          <p className="text-[11px] text-[#6B7280]">
+            {outsideCoveragePolicy === 'admin_only'
+              ? isAr
+                ? 'الوضع الحالي: إسناد إداري بتجاوز فقط (تُخفى المهام خارج السياجات عن بوابة الشركاء).'
+                : 'Current: Admin override only (outside-coverage jobs are hidden from Partner Portal).'
+              : isAr
+              ? 'الوضع الحالي: السماح للشركاء مع تحذير (تظهر المهام خارج السياجات في البوابة مع تنبيه).'
+              : 'Current: Allow partners with warning banner.'}
+          </p>
+        </div>
+        <div className="flex items-center gap-1.5 bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl p-1 shrink-0">
+          <button
+            type="button"
+            onClick={() => {
+              if (outsideCoveragePolicy === 'admin_only') return;
+              setDialogAction({
+                type: 'policy',
+                title: isAr
+                  ? 'تغيير سياسة المهام خارج التغطية إلى إسناد إداري فقط'
+                  : 'Set Outside-Coverage Policy to Admin Only',
+                description: isAr
+                  ? 'لن تظهر المهام خارج جميع السياجات النشطة للشركاء، وستتطلب تجاوزاً إدارياً عند التوزيع.'
+                  : 'Outside-coverage jobs will require admin override.',
+                danger: false,
+                payload: { outsideCoveragePolicy: 'admin_only' }
+              });
+            }}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+              outsideCoveragePolicy === 'admin_only'
+                ? 'bg-[#221F1F] text-white'
+                : 'text-[#4A4747] hover:bg-white'
+            }`}
+          >
+            {isAr ? 'إسناد إداري فقط' : 'Admin Only'}
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              if (outsideCoveragePolicy === 'allow_with_warning') return;
+              setDialogAction({
+                type: 'policy',
+                title: isAr
+                  ? 'تغيير سياسة المهام خارج التغطية إلى السماح مع تحذير'
+                  : 'Set Outside-Coverage Policy to Allow with Warning',
+                description: isAr
+                  ? 'ستظهر المهام خارج السياجات النشطة للشركاء والسائقين المؤهلين مع شارة تحذير واضحة.'
+                  : 'Partners will see outside-coverage jobs with a warning badge.',
+                danger: false,
+                payload: { outsideCoveragePolicy: 'allow_with_warning' }
+              });
+            }}
+            className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${
+              outsideCoveragePolicy === 'allow_with_warning'
+                ? 'bg-[#00A046] text-white'
+                : 'text-[#4A4747] hover:bg-white'
+            }`}
+          >
+            {isAr ? 'السماح مع تحذير' : 'Allow w/ Warning'}
           </button>
         </div>
       </div>
@@ -1391,6 +1519,29 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
                   </div>
 
                   <div>
+                    <label className="block font-bold text-[#221F1F] mb-1">
+                      {isAr ? 'نقطة المطابقة (matchBy)' : 'Match By Coordinates'}
+                    </label>
+                    <select
+                      value={formData.matchBy}
+                      onChange={(e) =>
+                        setFormData((p) => ({ ...p, matchBy: e.target.value as GeoFenceMatchBy }))
+                      }
+                      className="w-full px-2.5 py-2 rounded-xl border border-[#D1D5DB] bg-white font-bold"
+                    >
+                      <option value="store_location">
+                        {isAr ? 'موقع المتجر / التسليم (dropoff_location)' : 'Store / Dropoff Location'}
+                      </option>
+                      <option value="pickup_location">
+                        {isAr ? 'موقع المستودع / الاستلام (pickup_location)' : 'Warehouse / Pickup Location'}
+                      </option>
+                      <option value="both">
+                        {isAr ? 'نقطة الاستلام والتسليم معاً (both)' : 'Both Pickup & Dropoff'}
+                      </option>
+                    </select>
+                  </div>
+
+                  <div>
                     <label className="block font-bold text-[#221F1F] mb-1.5">
                       {isAr ? 'لون السياج' : 'Color'}
                     </label>
@@ -1668,6 +1819,22 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
                         {formatEnforcementLabel(selectedFence.enforcement)}
                       </div>
                     </div>
+                    <div>
+                      <div className="text-[10px] text-[#6B7280]">
+                        {isAr ? 'المهام المفتوحة بالداخل' : 'Open Jobs Inside'}
+                      </div>
+                      <div className="font-extrabold text-[#00A046] font-mono">
+                        {selectedFenceStats ? selectedFenceStats.openJobsInsideCount : '—'}
+                      </div>
+                    </div>
+                    <div>
+                      <div className="text-[10px] text-[#6B7280]">
+                        {isAr ? 'الأعضاء المؤهلون' : 'Eligible Members'}
+                      </div>
+                      <div className="font-extrabold text-[#221F1F] font-mono">
+                        {selectedFenceStats ? selectedFenceStats.eligibleMembersCount : '—'}
+                      </div>
+                    </div>
                   </div>
 
                   <div className="flex items-center gap-2 flex-wrap">
@@ -1723,23 +1890,58 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
               )}
             </div>
 
-            {/* Legend */}
-            <div className="bg-white p-5 rounded-2xl shadow-2xs border border-[#E5E7EB]">
-              <h3 className="text-sm font-extrabold text-[#221F1F] mb-3">
-                {isAr ? 'دليل الألوان والأغراض' : 'Purposes & Legend'}
+            {/* Legend & G3 Rules Documentation */}
+            <div className="bg-white p-5 rounded-2xl shadow-2xs border border-[#E5E7EB] space-y-3">
+              <h3 className="text-sm font-extrabold text-[#221F1F]">
+                {isAr ? 'دليل الأغراض وقواعد التوزيع (G3)' : 'Fence Purposes & G3 Rules'}
               </h3>
-              <div className="space-y-2 text-xs text-[#4A4747] font-semibold">
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-blue-600 shrink-0" />
-                  <span>{isAr ? 'نطاق توصيل عام (Delivery Zone)' : 'Delivery Zone'}</span>
+              <div className="space-y-2.5 text-[11px] text-[#4A4747] leading-relaxed">
+                <div className="flex items-start gap-2">
+                  <span className="w-3 h-3 rounded-full bg-blue-600 shrink-0 mt-1" />
+                  <div>
+                    <strong className="text-[#221F1F]">
+                      {isAr ? 'نطاق توصيل / حدود محافظة:' : 'delivery_zone & governorate:'}
+                    </strong>{' '}
+                    {isAr
+                      ? 'منطقة يُسمح فيها للأعضاء المضافين (شريك/سائق/مركبة) بالعمل؛ غير الأعضاء يُمنعون أو يُحذَّرون حسب سياسة التطبيق.'
+                      : 'Region where assigned members are permitted to operate.'}
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-emerald-600 shrink-0" />
-                  <span>{isAr ? 'توزيع حصري للمورد (Supplier Exclusive)' : 'Supplier Exclusive'}</span>
+                <div className="flex items-start gap-2">
+                  <span className="w-3 h-3 rounded-full bg-emerald-600 shrink-0 mt-1" />
+                  <div>
+                    <strong className="text-[#221F1F]">
+                      {isAr ? 'توزيع حصري للمورد (supplier_exclusive):' : 'supplier_exclusive:'}
+                    </strong>{' '}
+                    {isAr
+                      ? 'منطقة محجوزة لأسطول الموردين الأعضاء؛ لا يُسمح لأعضاء توصيل المنصة غير المنتمين إليها بمهامها.'
+                      : 'Reserved for member supplier fleets; non-member platform carriers are blocked or warned.'}
+                  </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="w-3 h-3 rounded-full bg-red-600 shrink-0" />
-                  <span>{isAr ? 'منطقة مقيدة (Restricted)' : 'Restricted Zone'}</span>
+                <div className="flex items-start gap-2">
+                  <span className="w-3 h-3 rounded-full bg-red-600 shrink-0 mt-1" />
+                  <div>
+                    <strong className="text-[#221F1F]">
+                      {isAr ? 'منطقة مقيدة / محظورة (restricted):' : 'restricted:'}
+                    </strong>{' '}
+                    {isAr
+                      ? 'لا توزيع تلقائي ولا ظهور في بوابة الشركاء؛ متاح فقط بإسناد إداري مع تجاوز وسبب موثق (أو تحذير إذا كان warning_only).'
+                      : 'Blocked for automatic dispatch; admin override required when strict_block.'}
+                  </div>
+                </div>
+                <div className="pt-2 border-t border-[#F3F4F6] text-[10px] text-[#6B7280] space-y-1">
+                  <div>
+                    <strong>{isAr ? 'سياسة التطبيق:' : 'Enforcement:'}</strong>{' '}
+                    {isAr
+                      ? 'strict_block يمنع غير المؤهلين، وwarning_only يسمح مع تحذير وخفض الأولوية.'
+                      : 'strict_block blocks; warning_only allows with warning and lower rank.'}
+                  </div>
+                  <div>
+                    <strong>{isAr ? 'المطابقة (matchBy):' : 'Match By:'}</strong>{' '}
+                    {isAr
+                      ? 'نقطة التسليم (store_location)، الاستلام (pickup_location)، أو كلاهما (both). عند غياب أي سياج نشط يعمل التوزيع التقليدي بلا تغيير.'
+                      : 'Dropoff, pickup, or both. When 0 active fences exist, legacy zone matching applies.'}
+                  </div>
                 </div>
               </div>
             </div>
@@ -2414,7 +2616,7 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
                   </button>
                 </div>
 
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
                   {/* Stores */}
                   <div className="p-3 bg-[#F9FAFB] rounded-xl border border-[#E5E7EB] space-y-2 max-h-48 overflow-y-auto">
                     <div className="font-extrabold text-[#00A046]">
@@ -2459,10 +2661,34 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
                     })}
                   </div>
 
+                  {/* Delivery Partners */}
+                  <div className="p-3 bg-[#F9FAFB] rounded-xl border border-[#E5E7EB] space-y-2 max-h-48 overflow-y-auto">
+                    <div className="font-extrabold text-purple-700">
+                      {isAr ? 'شركاء التوصيل' : 'Delivery Partners'}
+                    </div>
+                    {(locations.deliveryPartners || []).map((prt) => {
+                      const checked = draftMembers.some(
+                        (m) => m.type === 'delivery_partner' && m.id === prt.id
+                      );
+                      return (
+                        <label key={prt.id} className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            onChange={() =>
+                              toggleMember({ type: 'delivery_partner', id: prt.id, name: prt.name })
+                            }
+                          />
+                          <span className="truncate">{prt.name}</span>
+                        </label>
+                      );
+                    })}
+                  </div>
+
                   {/* Drivers */}
                   <div className="p-3 bg-[#F9FAFB] rounded-xl border border-[#E5E7EB] space-y-2 max-h-48 overflow-y-auto">
                     <div className="font-extrabold text-amber-800">
-                      {isAr ? 'سائقو المنصة' : 'Delivery Drivers'}
+                      {isAr ? 'سائقو المنصة والشركاء' : 'Delivery Drivers'}
                     </div>
                     {locations.drivers.map((drv) => {
                       const checked = draftMembers.some(

@@ -1,10 +1,23 @@
 export type GeoFenceShape = 'circle' | 'polygon';
+/**
+ * معاني أغراض السياج (GeoFencePurpose):
+ * - delivery_zone / governorate: منطقة يُسمح فيها للأعضاء (شريك / سائق / مركبة) بالعمل.
+ * - supplier_exclusive: منطقة محجوزة لأسطول الموردين الأعضاء؛ لا يُسمح لأعضاء delivery_* غير المنتمين إليها بمهامها.
+ * - restricted: منطقة محظورة؛ لا توزيع للمنصة داخلها إلا بتجاوز إداري.
+ */
 export type GeoFencePurpose = 'delivery_zone' | 'supplier_exclusive' | 'restricted' | 'governorate';
 /**
- * warning_only = مفضّل (تحذير/أولوية بدون منع تلقائي)
- * strict_block = صارم (منع صارم عند تطبيق القواعد في G3)
+ * سياسة فرض السياج (GeoFenceEnforcement):
+ * - warning_only = مفضّل (يسمح مع تحذير وترتيب أقل بدون منع تلقائي)
+ * - strict_block = صارم (يمنع التوزيع/القبول إلا بتجاوز إداري مسبب)
  */
 export type GeoFenceEnforcement = 'warning_only' | 'strict_block';
+/**
+ * معيار مطابقة السياج للطلب (GeoFenceMatchBy):
+ * - dropoff_location / store_location: نقطة التسليم (موقع المتجر)
+ * - pickup_location: نقطة الاستلام (مستودع المورد)
+ * - both: النقطتان معاً (الاستلام والتسليم داخل السياج)
+ */
 export type GeoFenceMatchBy =
   | 'store_location'
   | 'dropoff_location'

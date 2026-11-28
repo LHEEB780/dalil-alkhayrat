@@ -446,6 +446,13 @@ export interface TranslationDictionary {
   partnerPortalFailBtn: string;
   partnerPortalMapsBtn: string;
   partnerPortalLogoutBtn: string;
+  // Phase G3 Geofence Dispatch
+  adminDispatchFilterOutsideCoverage: string;
+  adminDispatchFilterBlocked: string;
+  adminDispatchFilterOverridden: string;
+  adminDispatchOverrideToggle: string;
+  adminDispatchFenceOverriddenBadge: string;
+  partnerPortalNoJobsInRegion: string;
 }
 
 export const translations: Record<Language, TranslationDictionary> = {
@@ -894,7 +901,13 @@ export const translations: Record<Language, TranslationDictionary> = {
     partnerPortalDeliverBtn: 'تأكيد التسليم للمتجر',
     partnerPortalFailBtn: 'إبلاغ عن تعذر التوصيل',
     partnerPortalMapsBtn: 'فتح المسار على خرائط Google',
-    partnerPortalLogoutBtn: 'تسجيل خروج'
+    partnerPortalLogoutBtn: 'تسجيل خروج',
+    adminDispatchFilterOutsideCoverage: 'خارج التغطية',
+    adminDispatchFilterBlocked: 'محجوبة بالكامل',
+    adminDispatchFilterOverridden: 'بتجاوز سياج',
+    adminDispatchOverrideToggle: 'تجاوز السياج الجغرافي إدارياً (يتطلب سبباً)',
+    adminDispatchFenceOverriddenBadge: 'تجاوز سياج إداري',
+    partnerPortalNoJobsInRegion: 'لا توجد مهام ضمن منطقتك حالياً'
   },
   en: {
     // Brand & General
@@ -1341,7 +1354,13 @@ export const translations: Record<Language, TranslationDictionary> = {
     partnerPortalDeliverBtn: 'Confirm Store Delivery',
     partnerPortalFailBtn: 'Report Failed Delivery',
     partnerPortalMapsBtn: 'Open Google Maps Route',
-    partnerPortalLogoutBtn: 'Log Out'
+    partnerPortalLogoutBtn: 'Log Out',
+    adminDispatchFilterOutsideCoverage: 'Outside Coverage',
+    adminDispatchFilterBlocked: 'Blocked for All',
+    adminDispatchFilterOverridden: 'Fence Overridden',
+    adminDispatchOverrideToggle: 'Admin Geofence Override (requires reason)',
+    adminDispatchFenceOverriddenBadge: 'Fence Override',
+    partnerPortalNoJobsInRegion: 'No jobs available within your region right now'
   }
 };
 

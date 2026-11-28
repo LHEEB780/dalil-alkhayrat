@@ -44,12 +44,16 @@ export interface DeliveryRateRule {
   updatedBy?: string;
 }
 
+export type OutsideCoveragePolicy = 'admin_only' | 'allow_with_warning';
+
 export interface DeliveryPlatformSettings {
   freeDeliveryThresholdIQD: number;
   partnerCommissionPercent: number;
   codAllowedForPartners: boolean;
   staleOpenJobMinutes?: number;
   maxActiveJobsPerDriver?: number;
+  /** سياسة المهام خارج تغطية السياجات النشطة: admin_only = إسناد إداري بتجاوز فقط | allow_with_warning = متاحة للشركاء مع تحذير */
+  outsideCoveragePolicy?: OutsideCoveragePolicy;
   vehicleClassDefaults: VehicleClassDefaultConfig[];
   updatedAt?: string;
   updatedBy?: string;
@@ -127,6 +131,17 @@ export interface DeliveryJob {
     fenceId: string;
     fenceName: string;
     status: 'inside' | 'outside' | 'warning';
+    matchedFenceIds?: string[];
+    hasRestricted?: boolean;
+    hasSupplierExclusive?: boolean;
+    outsideCoverage?: boolean;
+    missingCoords?: boolean;
+  };
+  fenceOverride?: {
+    by: string;
+    byName?: string;
+    reason: string;
+    at: string;
   };
   failure?: {
     reasonCode: DeliveryJobFailureReasonCode;

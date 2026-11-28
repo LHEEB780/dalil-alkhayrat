@@ -187,7 +187,7 @@ adminGeofencesRouter.get(
   requirePermission('geofence.view'),
   (req: Request, res: Response) => {
     try {
-      const data = db.getAdminGeofenceDetail(req.params.id);
+      const data = db.getAdminGeofenceDetailWithStats(req.params.id);
       return res.json({ success: true, data });
     } catch (err: any) {
       return res.status(err?.statusCode || 404).json({

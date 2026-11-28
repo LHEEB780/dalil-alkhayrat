@@ -3101,6 +3101,7 @@ export const initialDeliveryPlatformSettings: DeliveryPlatformSettings = {
   codAllowedForPartners: false,
   staleOpenJobMinutes: 30,
   maxActiveJobsPerDriver: 3,
+  outsideCoveragePolicy: 'admin_only',
   vehicleClassDefaults: [
     {
       vehicleClass: 'motorcycle',
@@ -3662,7 +3663,9 @@ export const initialGeoFences: GeoFence[] = [
     status: 'active',
     governorateId: 'gov_najaf',
     members: [
-      { type: 'store', id: 'store_najaf_pending', name: 'أسواق الغدير للتجارة الحديثة' }
+      { type: 'store', id: 'store_najaf_pending', name: 'أسواق الغدير للتجارة الحديثة' },
+      { type: 'delivery_partner', id: 'dp_furat_logistics', name: 'شركة الفرات للنقل السريع والتبريد' },
+      { type: 'delivery_driver', id: 'ddrv_platform_najaf_1', name: 'حسين علي النجفي (أسطول المنصة)' }
     ],
     notes: [
       { id: 'not_1', text: 'سياق أساسي لتغطية وسط النجف الأشرف ومحيط الحرم المطهر', author: 'المدير العام', createdAt: new Date().toISOString() }
@@ -3732,7 +3735,9 @@ export const initialGeoFences: GeoFence[] = [
     matchBy: 'store_location',
     status: 'active',
     governorateId: 'gov_karbala',
-    members: [],
+    members: [
+      { type: 'delivery_partner', id: 'dp_haider_individual', name: 'حيدر عبد الله الخفاجي' }
+    ],
     notes: [],
     createdAt: new Date().toISOString(),
     updatedAt: new Date().toISOString()

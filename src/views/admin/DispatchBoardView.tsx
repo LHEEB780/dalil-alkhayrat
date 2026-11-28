@@ -52,6 +52,7 @@ interface EnrichedDispatchJob extends DeliveryJob {
   }>;
   minutesOpen: number;
   isStaleOpen: boolean;
+  isBlockedForAllDrivers?: boolean;
 }
 
 interface DispatchCounts {
@@ -67,6 +68,10 @@ interface DispatchCounts {
   cancelled: number;
   ordersEligibleToConvert: number;
   platformOrdersMissingJob: number;
+  outsideCoverageCount?: number;
+  blockedForAllDriversCount?: number;
+  fenceOverridesCount?: number;
+  hasActiveFences?: boolean;
 }
 
 interface ConvertibleOrder {
@@ -118,8 +123,19 @@ interface DriverCandidate {
   }>;
   eligibility: {
     eligible: boolean;
+    nonFenceEligible?: boolean;
+    fenceBlocked?: boolean;
+    canOverrideFence?: boolean;
+    status?: 'eligible' | 'warning' | 'blocked';
     reasonsAr: string[];
     reasonsEn: string[];
+    fenceReasonsAr?: string[];
+    fenceReasonsEn?: string[];
+    warningsAr?: string[];
+    warningsEn?: string[];
+    fenceReasons?: string[];
+    matchedFenceIds?: string[];
+    rank?: number;
     activeJobsCount: number;
     maxActiveJobs: number;
   };
@@ -153,6 +169,7 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
     'all' | 'open' | 'assigned' | 'in_progress' | 'delivered' | 'failed' | 'convertible'
   >('open');
   const [governorateFilter, setGovernorateFilter] = useState<string>('all');
+  const [fenceFilter, setFenceFilter] = useState<'all' | 'outside_coverage' | 'blocked' | 'overridden'>('all');
   const [staleOnly, setStaleOnly] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -171,6 +188,7 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
   const [detailAuditLogs, setDetailAuditLogs] = useState<any[]>([]);
   const [selectedDriverId, setSelectedDriverId] = useState<string>('');
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>('');
+  const [overrideFence, setOverrideFence] = useState(false);
   const [assignMode, setAssignMode] = useState(false);
 
   // ConfirmWithReason dialog state
@@ -215,6 +233,7 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
         params.set('tab', 'all');
       }
       if (governorateFilter !== 'all') params.set('governorateId', governorateFilter);
+      if (fenceFilter !== 'all') params.set('fenceFilter', fenceFilter);
       if (staleOnly) params.set('staleOnly', 'true');
       if (searchQuery.trim()) params.set('search', searchQuery.trim());
 
@@ -233,7 +252,7 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [activeTab, governorateFilter, staleOnly, searchQuery, t.error]);
+  }, [activeTab, governorateFilter, fenceFilter, staleOnly, searchQuery, t.error]);
 
   useEffect(() => {
     fetchGeo();
@@ -247,6 +266,7 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
     async (jobId: string, startAssign = false) => {
       setDetailModalOpen(true);
       setAssignMode(startAssign);
+      setOverrideFence(false);
       setDetailLoading(true);
       try {
         const res = await fetch(`/api/admin/dispatch/jobs/${encodeURIComponent(jobId)}`, {
@@ -355,8 +375,17 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
       let body: Record<string, any> = { reason };
 
       if (confirmState.actionType === 'assign') {
+        const cand = candidates.find((c) => c.driver.id === selectedDriverId);
+        const shouldOverride = Boolean(
+          overrideFence && cand?.eligibility.fenceBlocked && cand?.eligibility.canOverrideFence
+        );
         url = `/api/admin/dispatch/jobs/${encodeURIComponent(confirmState.targetId)}/assign`;
-        body = { driverId: selectedDriverId, vehicleId: selectedVehicleId, reason };
+        body = {
+          driverId: selectedDriverId,
+          vehicleId: selectedVehicleId,
+          override: shouldOverride,
+          reason
+        };
       } else if (confirmState.actionType === 'unassign') {
         url = `/api/admin/dispatch/jobs/${encodeURIComponent(confirmState.targetId)}/unassign`;
       } else if (confirmState.actionType === 'cancel') {
@@ -559,50 +588,101 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
 
         {/* Filters */}
         {activeTab !== 'convertible' && (
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-2">
-            <div className="relative sm:col-span-1">
-              <Search
-                className={`w-3.5 h-3.5 text-[#797878] absolute top-1/2 -translate-y-1/2 ${
-                  isAr ? 'right-3' : 'left-3'
-                }`}
-              />
-              <input
-                type="text"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder={
-                  isAr ? 'ابحث برقم المهمة، الطلب، المتجر أو السائق...' : 'Search job, order, store or driver...'
-                }
-                className={`w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] py-2 text-xs text-[#221F1F] focus:bg-white focus:outline-none focus:border-[#00A046] ${
-                  isAr ? 'pr-8 pl-3' : 'pl-8 pr-3'
-                }`}
-              />
+          <div className="space-y-2.5 pt-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <div className="relative sm:col-span-1">
+                <Search
+                  className={`w-3.5 h-3.5 text-[#797878] absolute top-1/2 -translate-y-1/2 ${
+                    isAr ? 'right-3' : 'left-3'
+                  }`}
+                />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder={
+                    isAr ? 'ابحث برقم المهمة، الطلب، المتجر أو السائق...' : 'Search job, order, store or driver...'
+                  }
+                  className={`w-full rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] py-2 text-xs text-[#221F1F] focus:bg-white focus:outline-none focus:border-[#00A046] ${
+                    isAr ? 'pr-8 pl-3' : 'pl-8 pr-3'
+                  }`}
+                />
+              </div>
+
+              <select
+                value={governorateFilter}
+                onChange={(e) => setGovernorateFilter(e.target.value)}
+                className="rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#221F1F]"
+              >
+                <option value="all">{isAr ? 'جميع المحافظات' : 'All Governorates'}</option>
+                {governorates.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {isAr ? g.nameAr : g.nameEn}
+                  </option>
+                ))}
+              </select>
+
+              <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs font-bold text-[#221F1F] cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={staleOnly}
+                  onChange={(e) => setStaleOnly(e.target.checked)}
+                  className="rounded border-gray-300 text-[#00A046] focus:ring-[#00A046]"
+                />
+                <span>
+                  {isAr ? 'إظهار المهام المتأخرة فقط' : 'Show overdue jobs only'}
+                </span>
+              </label>
             </div>
 
-            <select
-              value={governorateFilter}
-              onChange={(e) => setGovernorateFilter(e.target.value)}
-              className="rounded-xl border border-[#E5E7EB] bg-white px-3 py-2 text-xs font-semibold text-[#221F1F]"
-            >
-              <option value="all">{isAr ? 'جميع المحافظات' : 'All Governorates'}</option>
-              {governorates.map((g) => (
-                <option key={g.id} value={g.id}>
-                  {isAr ? g.nameAr : g.nameEn}
-                </option>
-              ))}
-            </select>
-
-            <label className="inline-flex items-center gap-2 px-3 py-2 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] text-xs font-bold text-[#221F1F] cursor-pointer">
-              <input
-                type="checkbox"
-                checked={staleOnly}
-                onChange={(e) => setStaleOnly(e.target.checked)}
-                className="rounded border-gray-300 text-[#00A046] focus:ring-[#00A046]"
-              />
-              <span>
-                {isAr ? 'إظهار المهام المتأخرة فقط' : 'Show overdue jobs only'}
-              </span>
-            </label>
+            {counts?.hasActiveFences && (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+                <span className="font-bold text-[#797878] inline-flex items-center gap-1 me-1">
+                  <Compass className="w-3.5 h-3.5 text-[#00A046]" />
+                  <span>{isAr ? 'فلاتر السياج:' : 'Geofence filters:'}</span>
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFenceFilter((prev) => (prev === 'outside_coverage' ? 'all' : 'outside_coverage'))
+                  }
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${
+                    fenceFilter === 'outside_coverage'
+                      ? 'bg-amber-600 text-white border-amber-600'
+                      : 'bg-amber-50 text-amber-800 border-amber-200 hover:bg-amber-100'
+                  }`}
+                >
+                  <span>{t.adminDispatchFilterOutsideCoverage}</span>
+                  <span className="font-black tabular-nums">({counts.outsideCoverageCount || 0})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setFenceFilter((prev) => (prev === 'blocked' ? 'all' : 'blocked'))}
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${
+                    fenceFilter === 'blocked'
+                      ? 'bg-red-600 text-white border-red-600'
+                      : 'bg-red-50 text-red-700 border-red-200 hover:bg-red-100'
+                  }`}
+                >
+                  <span>{t.adminDispatchFilterBlocked}</span>
+                  <span className="font-black tabular-nums">({counts.blockedForAllDriversCount || 0})</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFenceFilter((prev) => (prev === 'overridden' ? 'all' : 'overridden'))
+                  }
+                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border font-bold cursor-pointer ${
+                    fenceFilter === 'overridden'
+                      ? 'bg-purple-600 text-white border-purple-600'
+                      : 'bg-purple-50 text-purple-800 border-purple-200 hover:bg-purple-100'
+                  }`}
+                >
+                  <span>{t.adminDispatchFilterOverridden}</span>
+                  <span className="font-black tabular-nums">({counts.fenceOverridesCount || 0})</span>
+                </button>
+              </div>
+            )}
           </div>
         )}
       </div>
@@ -740,7 +820,9 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
                       {job.fenceMatch && (
                         <span
                           className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
-                            job.fenceMatch.status === 'inside'
+                            job.fenceMatch.hasRestricted
+                              ? 'bg-red-50 text-red-700 border border-red-200'
+                              : job.fenceMatch.status === 'inside'
                               ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
                               : job.fenceMatch.status === 'warning'
                               ? 'bg-amber-50 text-amber-800 border border-amber-200'
@@ -750,7 +832,15 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
                         >
                           <Compass className="w-3 h-3" />
                           <span>
-                            {job.fenceMatch.status === 'inside'
+                            {job.fenceMatch.missingCoords
+                              ? isAr
+                                ? 'إحداثيات ناقصة'
+                                : 'Missing Coords'
+                              : job.fenceMatch.hasRestricted
+                              ? isAr
+                                ? `محظورة: ${job.fenceMatch.fenceName}`
+                                : `Restricted: ${job.fenceMatch.fenceName}`
+                              : job.fenceMatch.status === 'inside'
                               ? isAr
                                 ? `داخل السياج: ${job.fenceMatch.fenceName}`
                                 : `Inside: ${job.fenceMatch.fenceName}`
@@ -759,9 +849,23 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
                                 ? `تنبيه سياج: ${job.fenceMatch.fenceName}`
                                 : `Warning: ${job.fenceMatch.fenceName}`
                               : isAr
-                              ? 'خارج السياج'
+                              ? 'خارج التغطية'
                               : 'Outside Fence'}
                           </span>
+                        </span>
+                      )}
+                      {job.isBlockedForAllDrivers && job.status === 'open' && (
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-100 text-red-800 border border-red-200 text-[10px] font-black">
+                          <AlertTriangle className="w-3 h-3" />
+                          <span>{isAr ? 'محجوبة (تتطلب تجاوز)' : 'Blocked (Override req.)'}</span>
+                        </span>
+                      )}
+                      {job.fenceOverride && (
+                        <span
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-purple-50 text-purple-800 border border-purple-200 text-[10px] font-black"
+                          title={`${job.fenceOverride.byName || job.fenceOverride.by}: ${job.fenceOverride.reason}`}
+                        >
+                          <span>{t.adminDispatchFenceOverriddenBadge}</span>
                         </span>
                       )}
                     </div>
@@ -1063,13 +1167,25 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
                     </div>
                   </div>
 
+                  {/* Fence Override Audit Notice if present */}
+                  {detailJob.fenceOverride && (
+                    <div className="p-3 rounded-xl bg-purple-50 border border-purple-200 text-xs text-purple-900 space-y-1">
+                      <div className="font-black">
+                        {t.adminDispatchFenceOverriddenBadge} — {detailJob.fenceOverride.byName || detailJob.fenceOverride.by}
+                      </div>
+                      <div className="text-[11px]">
+                        {isAr ? 'السبب:' : 'Reason:'} {detailJob.fenceOverride.reason}
+                      </div>
+                    </div>
+                  )}
+
                   {/* Eligibility & Assignment Selector for Open Jobs */}
                   {detailJob.status === 'open' && (
                     <div className="space-y-3 border border-[#E5E7EB] rounded-2xl p-4 bg-[#F9FAFB]">
-                      <div className="flex items-center justify-between">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
                         <h3 className="text-sm font-black text-[#221F1F]">
                           {isAr
-                            ? 'السائقون والشركاء المرشحون (فحص الأهلية الآلي)'
+                            ? 'السائقون والشركاء المرشحون (فحص الأهلية الآلي والسياج)'
                             : 'Driver & Vehicle Eligibility Check'}
                         </h3>
                         <span className="text-[11px] font-bold text-[#797878]">
@@ -1078,22 +1194,60 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
                         </span>
                       </div>
 
+                      {candidates.some((c) => c.eligibility.canOverrideFence) && (
+                        <label className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs font-bold text-amber-900 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={overrideFence}
+                            onChange={(e) => {
+                              const checked = e.target.checked;
+                              setOverrideFence(checked);
+                              if (!checked && selectedCandidate?.eligibility.fenceBlocked) {
+                                setSelectedDriverId('');
+                                setSelectedVehicleId('');
+                              }
+                            }}
+                            className="rounded border-amber-400 text-amber-700 focus:ring-amber-600"
+                          />
+                          <span>{t.adminDispatchOverrideToggle}</span>
+                        </label>
+                      )}
+
                       <div className="space-y-2">
                         {candidates.map((cand) => {
                           const isSelected = selectedDriverId === cand.driver.id;
+                          const canSelect =
+                            cand.eligibility.eligible ||
+                            (overrideFence && Boolean(cand.eligibility.canOverrideFence));
+                          const candStatus =
+                            cand.eligibility.status ||
+                            (cand.eligibility.eligible
+                              ? (cand.eligibility.warningsAr?.length || 0) > 0
+                                ? 'warning'
+                                : 'eligible'
+                              : 'blocked');
+                          const warningsList = isAr
+                            ? cand.eligibility.warningsAr || []
+                            : cand.eligibility.warningsEn || [];
+                          const blockReasonsList = isAr
+                            ? cand.eligibility.reasonsAr || []
+                            : cand.eligibility.reasonsEn || [];
+
                           return (
                             <div
                               key={cand.driver.id}
                               onClick={() => {
-                                if (!cand.eligibility.eligible) return;
+                                if (!canSelect) return;
                                 setSelectedDriverId(cand.driver.id);
                                 setSelectedVehicleId(cand.defaultVehicle?.id || '');
                               }}
                               className={`rounded-xl border p-3 transition-colors ${
-                                !cand.eligibility.eligible
-                                  ? 'bg-gray-50 border-gray-200 opacity-75'
+                                !canSelect
+                                  ? 'bg-gray-50 border-gray-200 opacity-85'
                                   : isSelected
-                                  ? 'bg-emerald-50 border-[#00A046] ring-1 ring-[#00A046] cursor-pointer'
+                                  ? cand.eligibility.fenceBlocked
+                                    ? 'bg-amber-50 border-amber-500 ring-1 ring-amber-500 cursor-pointer'
+                                    : 'bg-emerald-50 border-[#00A046] ring-1 ring-[#00A046] cursor-pointer'
                                   : 'bg-white border-[#E5E7EB] hover:border-[#00A046] cursor-pointer'
                               }`}
                             >
@@ -1124,19 +1278,41 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
                                   </div>
                                 </div>
 
-                                {cand.eligibility.eligible ? (
-                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-[#00A046] text-[10px] font-black">
-                                    <CheckCircle2 className="w-3 h-3" />
-                                    <span>{isAr ? 'مؤهل للتنفيذ' : 'Eligible'}</span>
-                                  </span>
-                                ) : (
-                                  <span className="px-2 py-0.5 rounded-md bg-red-100 text-red-700 text-[10px] font-extrabold">
-                                    {isAr ? 'غير مؤهل' : 'Ineligible'}
-                                  </span>
-                                )}
+                                <div className="flex items-center gap-1.5">
+                                  {candStatus === 'eligible' ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-100 text-[#00A046] text-[10px] font-black">
+                                      <CheckCircle2 className="w-3 h-3" />
+                                      <span>{isAr ? 'مؤهل' : 'Eligible'}</span>
+                                    </span>
+                                  ) : candStatus === 'warning' ? (
+                                    <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[10px] font-black">
+                                      <AlertTriangle className="w-3 h-3" />
+                                      <span>{isAr ? 'مؤهل بتحذير' : 'Warning'}</span>
+                                    </span>
+                                  ) : (
+                                    <span className="px-2 py-0.5 rounded-md bg-red-100 text-red-700 text-[10px] font-extrabold">
+                                      {isAr ? 'محجوب' : 'Blocked'}
+                                    </span>
+                                  )}
+
+                                  {cand.eligibility.canOverrideFence && !overrideFence && (
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        setOverrideFence(true);
+                                        setSelectedDriverId(cand.driver.id);
+                                        setSelectedVehicleId(cand.defaultVehicle?.id || '');
+                                      }}
+                                      className="px-2 py-0.5 rounded-md bg-amber-600 hover:bg-amber-700 text-white text-[10px] font-black cursor-pointer"
+                                    >
+                                      {isAr ? 'تجاوز السياج' : 'Override'}
+                                    </button>
+                                  )}
+                                </div>
                               </div>
 
-                              {cand.eligibility.eligible && cand.selectableVehicles.length > 0 && (
+                              {canSelect && cand.selectableVehicles.length > 0 && (
                                 <div className="mt-2 pt-2 border-t border-[#E5E7EB] flex flex-wrap items-center gap-2">
                                   <span className="text-[11px] font-bold text-[#4A4747]">
                                     {isAr ? 'المركبة:' : 'Vehicle:'}
@@ -1166,12 +1342,17 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
                                 </div>
                               )}
 
-                              {!cand.eligibility.eligible && (
+                              {warningsList.length > 0 && cand.eligibility.eligible && (
+                                <ul className="mt-1.5 text-[11px] text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-2 list-disc list-inside space-y-0.5">
+                                  {warningsList.map((w, idx) => (
+                                    <li key={idx}>{w}</li>
+                                  ))}
+                                </ul>
+                              )}
+
+                              {!cand.eligibility.eligible && blockReasonsList.length > 0 && (
                                 <ul className="mt-1.5 text-[11px] text-red-700 list-disc list-inside space-y-0.5">
-                                  {(isAr
-                                    ? cand.eligibility.reasonsAr
-                                    : cand.eligibility.reasonsEn
-                                  ).map((r, idx) => (
+                                  {blockReasonsList.map((r, idx) => (
                                     <li key={idx}>{r}</li>
                                   ))}
                                 </ul>
@@ -1187,22 +1368,43 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
                           disabled={!selectedDriverId}
                           onClick={() => {
                             if (!selectedCandidate) return;
+                            const isOverrideAssign = Boolean(
+                              overrideFence && selectedCandidate.eligibility.fenceBlocked
+                            );
                             setConfirmError(null);
                             setConfirmState({
                               isOpen: true,
                               actionType: 'assign',
                               targetId: detailJob.id,
-                              title: t.adminDispatchAssignBtn,
-                              description: isAr
+                              title: isOverrideAssign
+                                ? isAr
+                                  ? 'تأكيد التوزيع مع تجاوز السياج الجغرافي'
+                                  : 'Confirm Assignment with Geofence Override'
+                                : t.adminDispatchAssignBtn,
+                              description: isOverrideAssign
+                                ? isAr
+                                  ? `تحذير: السائق (${selectedCandidate.driver.name}) محجوب جغرافياً عن المهمة (${detailJob.id}). يتطلب التجاوز سبباً إدارياً إلزامياً وسيُوثق في سجل التدقيق.`
+                                  : `Warning: ${selectedCandidate.driver.name} is geofence-blocked for job ${detailJob.id}. An override reason is mandatory.`
+                                : isAr
                                 ? `إسناد المهمة (${detailJob.id}) إلى ${selectedCandidate.driver.name} وسيتم تحديث حالة الطلب (${detailJob.subOrderId}) إلى مسند لسائق.`
                                 : `Assign job ${detailJob.id} to ${selectedCandidate.driver.name}.`,
-                              danger: false
+                              danger: isOverrideAssign
                             });
                           }}
-                          className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#00A046] hover:bg-[#008A3C] disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer"
+                          className={`inline-flex items-center gap-1.5 px-4 py-2 rounded-xl disabled:opacity-50 text-white text-xs font-extrabold cursor-pointer ${
+                            overrideFence && selectedCandidate?.eligibility.fenceBlocked
+                              ? 'bg-amber-600 hover:bg-amber-700'
+                              : 'bg-[#00A046] hover:bg-[#008A3C]'
+                          }`}
                         >
                           <UserCheck className="w-4 h-4" />
-                          <span>{t.adminDispatchAssignBtn}</span>
+                          <span>
+                            {overrideFence && selectedCandidate?.eligibility.fenceBlocked
+                              ? isAr
+                                ? 'توزيع بتجاوز السياج'
+                                : 'Assign with Override'
+                              : t.adminDispatchAssignBtn}
+                          </span>
                         </button>
                       </div>
                     </div>

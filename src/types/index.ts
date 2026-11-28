@@ -11,6 +11,7 @@ import type {
   DeliveryRateRule,
   DeliveryVehicleClass,
   DeliveryVehicleStatus,
+  OutsideCoveragePolicy,
   SupplierDeliverySettings,
   VehicleTemperatureType
 } from '../../shared/deliveryRules.ts';
@@ -26,6 +27,7 @@ export type {
   DeliveryRateRule,
   DeliveryVehicleClass,
   DeliveryVehicleStatus,
+  OutsideCoveragePolicy,
   SupplierDeliverySettings,
   VehicleTemperatureType
 };
