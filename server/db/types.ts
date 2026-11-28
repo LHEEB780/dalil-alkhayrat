@@ -19,6 +19,15 @@ import type {
   SupplierDeliverySettings,
   VehicleTemperatureType
 } from '../../shared/deliveryRules.ts';
+import type {
+  GeoFence,
+  GeoFenceShape,
+  GeoFencePurpose,
+  GeoFenceEnforcement,
+  GeoFenceMatchBy,
+  GeoFenceMember,
+  GeoFenceNote
+} from '../../shared/geofence.ts';
 export type {
   DeliveryJob,
   DeliveryJobEndpoint,
@@ -33,6 +42,15 @@ export type {
   DeliveryVehicleStatus,
   SupplierDeliverySettings,
   VehicleTemperatureType
+};
+export type {
+  GeoFence,
+  GeoFenceShape,
+  GeoFencePurpose,
+  GeoFenceEnforcement,
+  GeoFenceMatchBy,
+  GeoFenceMember,
+  GeoFenceNote
 };
 export type { SupplierOrderRules };
 
@@ -222,6 +240,7 @@ export interface StoreProfile {
   kyc?: AccountKycInfo;
   customDomainSlug: string; // for public B2C storefront e.g., "almansoor-market"
   qrScanCount: number;
+  location?: { lat: number; lng: number; address: string };
   createdAt: string;
 }
 
@@ -302,6 +321,7 @@ export interface SupplierProfile {
   serviceZoneIds: string[];
   orderRules?: SupplierOrderRules;
   deliverySettings?: SupplierDeliverySettings;
+  pickupLocation?: { lat: number; lng: number; address: string };
   createdAt: string;
 }
 

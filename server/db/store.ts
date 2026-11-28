@@ -127,8 +127,20 @@ import {
   initialDeliveryDrivers,
   initialDeliveryPlatformSettings,
   initialDeliveryRateRules,
-  initialDeliveryJobs
+  initialDeliveryJobs,
+  initialGeoFences
 } from './seed.ts';
+import {
+  GeoFence,
+  calculateFenceArea,
+  validatePolygon,
+  validateCircle,
+  estimateOverlapPercent,
+  pointInFence,
+  findFencesForPoint,
+  parseGeoJSONFences,
+  fencesToGeoJSON
+} from '../../shared/geofence.ts';
 import {
   applyProductFilters,
   scoreAndFilterProductsBySearch,
@@ -203,6 +215,7 @@ class AppDataStore {
     JSON.stringify(initialDeliveryPlatformSettings)
   );
   deliveryJobs: DeliveryJob[] = JSON.parse(JSON.stringify(initialDeliveryJobs));
+  geofences: GeoFence[] = JSON.parse(JSON.stringify(initialGeoFences));
   private partnerRegistrationRateMap: Map<string, number[]> = new Map();
 
   constructor() {
@@ -9339,6 +9352,74 @@ class AppDataStore {
     };
   }
 
+  private inferDefaultCoords(city?: string, areaText?: string, zoneId?: string): { lat: number; lng: number } {
+    const text = `${city || ''} ${areaText || ''} ${zoneId || ''}`.toLowerCase();
+    if (text.includes('كوفة') || text.includes('kufa')) {
+      return { lat: 32.03, lng: 44.415 };
+    }
+    if (text.includes('نجف') || text.includes('najaf')) {
+      return { lat: 32.008, lng: 44.338 };
+    }
+    if (text.includes('كربلاء') || text.includes('karbala')) {
+      return { lat: 32.616, lng: 44.0249 };
+    }
+    if (text.includes('بصرة') || text.includes('basra') || text.includes('عشار')) {
+      return { lat: 30.515, lng: 47.826 };
+    }
+    if (text.includes('أربيل') || text.includes('اربيل') || text.includes('erbil')) {
+      return { lat: 36.1911, lng: 44.0092 };
+    }
+    if (text.includes('منصور') || text.includes('mansoor') || text.includes('كرخ') || text.includes('karkh')) {
+      return { lat: 33.3145, lng: 44.342 };
+    }
+    if (text.includes('كرادة') || text.includes('karrada')) {
+      return { lat: 33.2985, lng: 44.426 };
+    }
+    if (text.includes('جميلة') || text.includes('jamila')) {
+      return { lat: 33.375, lng: 44.442 };
+    }
+    if (text.includes('شورجة') || text.includes('shorja')) {
+      return { lat: 33.3385, lng: 44.3945 };
+    }
+    return { lat: 33.3152, lng: 44.3661 };
+  }
+
+  private computeJobFenceMatch(job: DeliveryJob): DeliveryJob['fenceMatch'] {
+    if (job.fenceMatch) return job.fenceMatch;
+    const store = this.stores.find((s) => s.id === job.storeId);
+    const point =
+      store?.location && typeof store.location.lat === 'number' && typeof store.location.lng === 'number'
+        ? { lat: store.location.lat, lng: store.location.lng }
+        : this.inferDefaultCoords(job.dropoff?.city || store?.city, job.dropoff?.address || store?.district, job.deliveryZoneId);
+
+    const activeFences = this.geofences.filter((f) => f.status === 'active');
+    const matches = findFencesForPoint(point, activeFences);
+
+    if (matches.length === 0) {
+      return {
+        fenceId: '',
+        fenceName: '',
+        status: 'outside'
+      };
+    }
+
+    const restricted = matches.find((f) => f.purpose === 'restricted' || f.enforcement === 'strict_block');
+    if (restricted) {
+      return {
+        fenceId: restricted.id,
+        fenceName: restricted.nameAr,
+        status: 'warning'
+      };
+    }
+
+    const primary = matches[0];
+    return {
+      fenceId: primary.id,
+      fenceName: primary.nameAr,
+      status: 'inside'
+    };
+  }
+
   private enrichDeliveryJob(job: DeliveryJob, opts?: { sanitizeForPortal?: boolean }) {
     const gov = this.governorates.find((g) => g.id === job.governorateId);
     const zone = job.deliveryZoneId
@@ -9361,9 +9442,11 @@ class AppDataStore {
       Math.round((Date.now() - Date.parse(job.createdAt)) / 60000)
     );
     const isStaleOpen = job.status === 'open' && minutesOpen > staleMinutes;
+    const fenceMatch = this.computeJobFenceMatch(job);
 
     const base: any = {
       ...job,
+      fenceMatch,
       governorateNameAr: gov?.nameAr || job.governorateId,
       governorateNameEn: gov?.nameEn || job.governorateId,
       zoneNameAr: zone?.nameAr || job.deliveryZoneId || '',
@@ -10568,6 +10651,367 @@ class AppDataStore {
         orderSubtotalIQD: j.orderSubtotalIQD,
         deliveredAt: j.deliveredAt
       }))
+    };
+  }
+
+  // ================= GEOFENCING & ZONING (PHASE G1+G2) =================
+
+  getAdminGeofences(): GeoFence[] {
+    return this.geofences;
+  }
+
+  getAdminGeofenceDetail(id: string): GeoFence {
+    const fence = this.geofences.find(f => f.id === id);
+    if (!fence) {
+      const err: any = new Error('السياق الجغرافي غير موجود');
+      err.statusCode = 404;
+      throw err;
+    }
+    return fence;
+  }
+
+  createGeofence(payload: any, actor: { actorId: string; actorName: string }): GeoFence {
+    const now = new Date().toISOString();
+    const id = `fence_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+    const shape = payload.shape === 'circle' ? 'circle' : 'polygon';
+    const polygon = shape === 'polygon' ? payload.polygon : undefined;
+    const center = shape === 'circle' ? payload.center : undefined;
+    const radiusMeters = shape === 'circle' ? Number(payload.radiusMeters || 5000) : undefined;
+
+    if (shape === 'polygon') {
+      const val = validatePolygon(polygon);
+      if (!val.valid) {
+        const err: any = new Error(val.errorAr || 'مضلع غير صالح');
+        err.statusCode = 400;
+        throw err;
+      }
+    } else {
+      const val = validateCircle(center, radiusMeters);
+      if (!val.valid) {
+        const err: any = new Error(val.errorAr || 'بيانات الدائرة غير صالحة');
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+
+    const tempFence: GeoFence = {
+      id,
+      nameAr: String(payload.nameAr || 'سياق جديد'),
+      nameEn: String(payload.nameEn || 'New Fence'),
+      color: String(payload.color || '#3b82f6'),
+      shape,
+      polygon,
+      center,
+      radiusMeters,
+      areaKm2: 0,
+      purpose: payload.purpose || 'delivery_zone',
+      enforcement: payload.enforcement || 'warning_only',
+      matchBy: payload.matchBy || 'store_location',
+      status: payload.status || 'active',
+      members: Array.isArray(payload.members) ? payload.members : [],
+      notes: [],
+      governorateId: payload.governorateId,
+      createdAt: now,
+      updatedAt: now
+    };
+    tempFence.areaKm2 = calculateFenceArea(tempFence);
+
+    this.geofences.push(tempFence);
+    this.recordAudit({
+      actorId: actor.actorId,
+      actorName: actor.actorName,
+      action: 'geofence.create',
+      entityType: 'geofence',
+      entityId: id,
+      summaryAr: `إنشاء سياق جغرافي جديد: ${tempFence.nameAr}`,
+      summaryEn: `Created geofence: ${tempFence.nameEn}`,
+      before: null,
+      after: tempFence,
+      reason: payload.reason || 'إنشاء إداري للسياق الجغرافي'
+    });
+    return tempFence;
+  }
+
+  updateGeofence(id: string, payload: any, actor: { actorId: string; actorName: string }): GeoFence {
+    const fence = this.getAdminGeofenceDetail(id);
+    const before = JSON.parse(JSON.stringify(fence));
+    const now = new Date().toISOString();
+
+    const nextShape = payload.shape === 'circle' || payload.shape === 'polygon' ? payload.shape : fence.shape;
+    const nextPolygon = payload.polygon !== undefined ? payload.polygon : fence.polygon;
+    const nextCenter = payload.center !== undefined ? payload.center : fence.center;
+    const nextRadius =
+      payload.radiusMeters !== undefined ? Number(payload.radiusMeters) : fence.radiusMeters;
+
+    if (nextShape === 'polygon') {
+      const val = validatePolygon(nextPolygon || []);
+      if (!val.valid) {
+        const err: any = new Error(val.errorAr || 'مضلع غير صالح');
+        err.statusCode = 400;
+        throw err;
+      }
+    } else {
+      const val = validateCircle(nextCenter, nextRadius);
+      if (!val.valid) {
+        const err: any = new Error(val.errorAr || 'بيانات الدائرة غير صالحة');
+        err.statusCode = 400;
+        throw err;
+      }
+    }
+
+    if (payload.nameAr !== undefined) fence.nameAr = String(payload.nameAr);
+    if (payload.nameEn !== undefined) fence.nameEn = String(payload.nameEn);
+    if (payload.color !== undefined) fence.color = String(payload.color);
+    if (payload.purpose !== undefined) fence.purpose = payload.purpose;
+    if (payload.enforcement !== undefined) fence.enforcement = payload.enforcement;
+    if (payload.matchBy !== undefined) fence.matchBy = payload.matchBy;
+    if (payload.status !== undefined) fence.status = payload.status;
+    if (payload.governorateId !== undefined) fence.governorateId = payload.governorateId;
+    fence.shape = nextShape;
+    if (nextShape === 'polygon') {
+      fence.polygon = nextPolygon;
+      fence.center = undefined;
+      fence.radiusMeters = undefined;
+    } else {
+      fence.center = nextCenter;
+      fence.radiusMeters = nextRadius;
+      fence.polygon = undefined;
+    }
+
+    fence.areaKm2 = calculateFenceArea(fence);
+    fence.updatedAt = now;
+
+    this.recordAudit({
+      actorId: actor.actorId,
+      actorName: actor.actorName,
+      action: 'geofence.update',
+      entityType: 'geofence',
+      entityId: id,
+      summaryAr: `تحديث السياق الجغرافي: ${fence.nameAr}`,
+      summaryEn: `Updated geofence: ${fence.nameEn}`,
+      before,
+      after: fence,
+      reason: payload.reason || 'تعديل إداري للسياق الجغرافي'
+    });
+    return fence;
+  }
+
+  archiveGeofence(id: string, reason: string, actor: { actorId: string; actorName: string }): GeoFence {
+    const fence = this.getAdminGeofenceDetail(id);
+    const before = JSON.parse(JSON.stringify(fence));
+    fence.status = 'archived';
+    fence.updatedAt = new Date().toISOString();
+
+    this.recordAudit({
+      actorId: actor.actorId,
+      actorName: actor.actorName,
+      action: 'geofence.archive',
+      entityType: 'geofence',
+      entityId: id,
+      summaryAr: `أرشفة السياق الجغرافي: ${fence.nameAr}`,
+      summaryEn: `Archived geofence: ${fence.nameEn}`,
+      before,
+      after: fence,
+      reason
+    });
+    return fence;
+  }
+
+  getGeofenceOverlaps(): any[] {
+    const active = this.geofences.filter(f => f.status === 'active');
+    const overlaps: any[] = [];
+    for (let i = 0; i < active.length; i++) {
+      for (let j = i + 1; j < active.length; j++) {
+        const a = active[i];
+        const b = active[j];
+        const pct = estimateOverlapPercent(a, b);
+        if (pct > 0) {
+          overlaps.push({
+            fenceAId: a.id,
+            fenceAName: a.nameAr,
+            fenceBId: b.id,
+            fenceBName: b.nameAr,
+            overlapPercent: pct
+          });
+        }
+      }
+    }
+    return overlaps;
+  }
+
+  locateStoreOrSupplier(
+    type: 'store' | 'supplier',
+    id: string,
+    location: { lat: number; lng: number; address: string },
+    actor: { actorId: string; actorName: string }
+  ): any {
+    if (type === 'store') {
+      const store = this.stores.find(s => s.id === id);
+      if (!store) {
+        const err: any = new Error('المتجر غير موجود');
+        err.statusCode = 404;
+        throw err;
+      }
+      const before = JSON.parse(JSON.stringify(store));
+      store.location = location;
+      const matchingFences = findFencesForPoint(location, this.geofences);
+      this.recordAudit({
+        actorId: actor.actorId,
+        actorName: actor.actorName,
+        action: 'geofence.locate_store',
+        entityType: 'store',
+        entityId: id,
+        summaryAr: `تحديث موقع GPS للمتجر ${store.name} (${matchingFences.length} سياق مطابق)`,
+        summaryEn: `Updated GPS location for store ${store.name}`,
+        before,
+        after: { store, matchingFences },
+        reason: 'تحديث الموقع الجغرافي والإسناد'
+      });
+      return { store, matchingFences };
+    } else {
+      const supplier = this.suppliers.find(s => s.id === id);
+      if (!supplier) {
+        const err: any = new Error('المورد غير موجود');
+        err.statusCode = 404;
+        throw err;
+      }
+      const before = JSON.parse(JSON.stringify(supplier));
+      supplier.pickupLocation = location;
+      const matchingFences = findFencesForPoint(location, this.geofences);
+      this.recordAudit({
+        actorId: actor.actorId,
+        actorName: actor.actorName,
+        action: 'geofence.locate_supplier',
+        entityType: 'supplier',
+        entityId: id,
+        summaryAr: `تحديث موقع استلام المورد ${supplier.companyName}`,
+        summaryEn: `Updated pickup location for supplier ${supplier.companyName}`,
+        before,
+        after: { supplier, matchingFences },
+        reason: 'تحديث موقع استلام المورد الجغرافي'
+      });
+      return { supplier, matchingFences };
+    }
+  }
+
+  importGeoFences(geojson: any, actor: { actorId: string; actorName: string }): GeoFence[] {
+    const imported = parseGeoJSONFences(geojson);
+    for (const f of imported) {
+      this.geofences.push(f);
+    }
+    this.recordAudit({
+      actorId: actor.actorId,
+      actorName: actor.actorName,
+      action: 'geofence.import_geojson',
+      entityType: 'geofence',
+      entityId: 'batch_import',
+      summaryAr: `استيراد ${imported.length} سياق جغرافي بصيغة GeoJSON`,
+      summaryEn: `Imported ${imported.length} geofences from GeoJSON`,
+      before: null,
+      after: imported,
+      reason: 'استيراد جماعي بصيغة GeoJSON'
+    });
+    return imported;
+  }
+
+  updateGeofenceMembers(
+    id: string,
+    members: { type: 'store' | 'supplier' | 'driver'; id: string; name: string }[],
+    reason: string,
+    actor: { actorId: string; actorName: string }
+  ): GeoFence {
+    const fence = this.getAdminGeofenceDetail(id);
+    const before = JSON.parse(JSON.stringify(fence));
+    fence.members = Array.isArray(members) ? members : [];
+    fence.updatedAt = new Date().toISOString();
+
+    this.recordAudit({
+      actorId: actor.actorId,
+      actorName: actor.actorName,
+      action: 'geofence.update_members',
+      entityType: 'geofence',
+      entityId: id,
+      summaryAr: `تحديث أعضاء السياق الجغرافي ${fence.nameAr}`,
+      summaryEn: `Updated members for geofence ${fence.nameEn}`,
+      before,
+      after: fence,
+      reason
+    });
+    return fence;
+  }
+
+  addGeofenceNote(id: string, text: string, actor: { actorId: string; actorName: string }): any {
+    const fence = this.getAdminGeofenceDetail(id);
+    const note = {
+      id: `not_${Date.now()}`,
+      text: String(text || ''),
+      author: actor.actorName,
+      createdAt: new Date().toISOString()
+    };
+    fence.notes.unshift(note);
+    fence.updatedAt = new Date().toISOString();
+    return note;
+  }
+
+  getLocationsList(): { stores: any[]; suppliers: any[]; drivers: any[] } {
+    return {
+      stores: this.stores.map((s) => {
+        const inferred = this.inferDefaultCoords(s.city, `${s.district || ''} ${s.address || ''}`);
+        const location = s.location || {
+          lat: inferred.lat,
+          lng: inferred.lng,
+          address: [s.district, s.address].filter(Boolean).join(' - ')
+        };
+        const matchingFences = findFencesForPoint(location, this.geofences).map((f) => ({
+          id: f.id,
+          nameAr: f.nameAr,
+          nameEn: f.nameEn,
+          purpose: f.purpose,
+          color: f.color
+        }));
+        return {
+          id: s.id,
+          name: s.name,
+          city: s.city,
+          district: s.district,
+          address: s.address,
+          location,
+          isDefaultLocation: !s.location,
+          matchingFences
+        };
+      }),
+      suppliers: this.suppliers.map((s) => {
+        const inferred = this.inferDefaultCoords(s.city, s.address);
+        const pickupLocation = s.pickupLocation || {
+          lat: inferred.lat,
+          lng: inferred.lng,
+          address: s.address
+        };
+        const matchingFences = findFencesForPoint(pickupLocation, this.geofences).map((f) => ({
+          id: f.id,
+          nameAr: f.nameAr,
+          nameEn: f.nameEn,
+          purpose: f.purpose,
+          color: f.color
+        }));
+        return {
+          id: s.id,
+          name: s.companyName,
+          city: s.city,
+          address: s.address,
+          pickupLocation,
+          isDefaultLocation: !s.pickupLocation,
+          matchingFences
+        };
+      }),
+      drivers: this.deliveryDrivers
+        .filter((d) => d.accountStatus === 'active')
+        .map((d) => ({
+          id: d.id,
+          name: d.name,
+          governorateId: d.governorateId,
+          providerType: d.providerType
+        }))
     };
   }
 }

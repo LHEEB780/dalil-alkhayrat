@@ -28,7 +28,8 @@ import {
   DeliveryDriver,
   DeliveryRateRule,
   DeliveryPlatformSettings,
-  DeliveryJob
+  DeliveryJob,
+  GeoFence
 } from './types.ts';
 import { buildBranchProductsAndOffers } from './branchProductsSeed.ts';
 
@@ -3644,6 +3645,119 @@ export const initialDeliveryJobs: DeliveryJob[] = [
     ]
   }
 ];
+
+export const initialGeoFences: GeoFence[] = [
+  {
+    id: 'fence_najaf_center',
+    nameAr: 'سياق مركز النجف الأشرف الدائري',
+    nameEn: 'Najaf Center Circle Fence',
+    color: '#3b82f6',
+    shape: 'circle',
+    center: { lat: 32.0000, lng: 44.3360 },
+    radiusMeters: 12000,
+    areaKm2: 452.389,
+    purpose: 'delivery_zone',
+    enforcement: 'warning_only',
+    matchBy: 'store_location',
+    status: 'active',
+    governorateId: 'gov_najaf',
+    members: [
+      { type: 'store', id: 'store_najaf_pending', name: 'أسواق الغدير للتجارة الحديثة' }
+    ],
+    notes: [
+      { id: 'not_1', text: 'سياق أساسي لتغطية وسط النجف الأشرف ومحيط الحرم المطهر', author: 'المدير العام', createdAt: new Date().toISOString() }
+    ],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: 'fence_kufa_polygon',
+    nameAr: 'منطقة كوفة - مضلع التوزيع الحصري',
+    nameEn: 'Kufa Exclusive Polygon Zone',
+    color: '#10b981',
+    shape: 'polygon',
+    polygon: [
+      { lat: 32.0450, lng: 44.3800 },
+      { lat: 32.0600, lng: 44.4200 },
+      { lat: 32.0200, lng: 44.4500 },
+      { lat: 31.9900, lng: 44.4100 }
+    ],
+    areaKm2: 24.500,
+    purpose: 'supplier_exclusive',
+    enforcement: 'strict_block',
+    matchBy: 'dropoff_location',
+    status: 'active',
+    governorateId: 'gov_najaf',
+    members: [
+      { type: 'supplier', id: 'supp_rafidain', name: 'شركة الرافدين للتجارة العامة والأغذية' }
+    ],
+    notes: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: 'fence_baghdad_karkh',
+    nameAr: 'سياق الكرخ التجاري - بغداد',
+    nameEn: 'Baghdad Karkh Commercial Fence',
+    color: '#f59e0b',
+    shape: 'polygon',
+    polygon: [
+      { lat: 33.3500, lng: 44.3200 },
+      { lat: 33.3600, lng: 44.3800 },
+      { lat: 33.2800, lng: 44.4000 },
+      { lat: 33.2400, lng: 44.3300 }
+    ],
+    areaKm2: 85.200,
+    purpose: 'delivery_zone',
+    enforcement: 'warning_only',
+    matchBy: 'store_location',
+    status: 'active',
+    governorateId: 'gov_baghdad',
+    members: [],
+    notes: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: 'fence_karbala_zone',
+    nameAr: 'سياق كربلاء المقدسة المركزي',
+    nameEn: 'Karbala Central Circle Fence',
+    color: '#8b5cf6',
+    shape: 'circle',
+    center: { lat: 32.6160, lng: 44.0249 },
+    radiusMeters: 10000,
+    areaKm2: 314.159,
+    purpose: 'delivery_zone',
+    enforcement: 'warning_only',
+    matchBy: 'store_location',
+    status: 'active',
+    governorateId: 'gov_karbala',
+    members: [],
+    notes: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  },
+  {
+    id: 'fence_restricted_depot',
+    nameAr: 'منطقة أمنية مقيدة - محيط المستودعات المركزية',
+    nameEn: 'Restricted Central Depot Zone',
+    color: '#ef4444',
+    shape: 'circle',
+    center: { lat: 33.3750, lng: 44.4420 },
+    radiusMeters: 3000,
+    areaKm2: 28.274,
+    purpose: 'restricted',
+    enforcement: 'strict_block',
+    matchBy: 'store_location',
+    status: 'active',
+    governorateId: 'gov_baghdad',
+    members: [],
+    notes: [],
+    createdAt: new Date().toISOString(),
+    updatedAt: new Date().toISOString()
+  }
+];
+
 
 
 

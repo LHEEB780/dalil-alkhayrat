@@ -123,6 +123,11 @@ export interface DeliveryJob {
   arrivedDropoffAt?: string;
   deliveredAt?: string;
   cancelledAt?: string;
+  fenceMatch?: {
+    fenceId: string;
+    fenceName: string;
+    status: 'inside' | 'outside' | 'warning';
+  };
   failure?: {
     reasonCode: DeliveryJobFailureReasonCode;
     note: string;

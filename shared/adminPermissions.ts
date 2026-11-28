@@ -30,7 +30,9 @@ export type AdminPermissionCode =
   | 'delivery.vehicles.manage'
   | 'delivery.rates.manage'
   | 'dispatch.view'
-  | 'dispatch.assign';
+  | 'dispatch.assign'
+  | 'geofence.view'
+  | 'geofence.manage';
 
 export type AdminRoleId = 'super_admin' | 'operations' | 'finance' | 'support' | 'content';
 
@@ -114,10 +116,12 @@ export const ADMIN_PERMISSION_GROUPS: AdminPermissionGroup[] = [
   },
   {
     groupId: 'geography',
-    labelAr: 'الجغرافيا',
-    labelEn: 'Geography',
+    labelAr: 'الجغرافيا والسياقات',
+    labelEn: 'Geography & Geofences',
     permissions: [
-      { code: 'geo.manage', labelAr: 'إدارة المحافظات ومناطق التوصيل', labelEn: 'Manage governorates & delivery zones' }
+      { code: 'geo.manage', labelAr: 'إدارة المحافظات ومناطق التوصيل', labelEn: 'Manage governorates & delivery zones' },
+      { code: 'geofence.view', labelAr: 'عرض السياقات الجغرافية ومناطق التغطية', labelEn: 'View geofences & coverage zones' },
+      { code: 'geofence.manage', labelAr: 'إدارة ورسم وتعديل السياقات الجغرافية', labelEn: 'Manage & draw geofences', sensitive: true }
     ]
   },
   {

@@ -5,6 +5,7 @@ import {
   Building2,
   CheckCircle2,
   Clock,
+  Compass,
   Eye,
   History,
   KeyRound,
@@ -733,6 +734,33 @@ export const DispatchBoardView: React.FC<DispatchBoardViewProps> = ({
                           <Clock className="w-3 h-3" />
                           <span>
                             {t.adminDispatchStaleBadge} ({job.minutesOpen} {isAr ? 'د' : 'm'})
+                          </span>
+                        </span>
+                      )}
+                      {job.fenceMatch && (
+                        <span
+                          className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[10px] font-extrabold ${
+                            job.fenceMatch.status === 'inside'
+                              ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                              : job.fenceMatch.status === 'warning'
+                              ? 'bg-amber-50 text-amber-800 border border-amber-200'
+                              : 'bg-slate-100 text-slate-600 border border-slate-200'
+                          }`}
+                          title={job.fenceMatch.fenceName || undefined}
+                        >
+                          <Compass className="w-3 h-3" />
+                          <span>
+                            {job.fenceMatch.status === 'inside'
+                              ? isAr
+                                ? `داخل السياج: ${job.fenceMatch.fenceName}`
+                                : `Inside: ${job.fenceMatch.fenceName}`
+                              : job.fenceMatch.status === 'warning'
+                              ? isAr
+                                ? `تنبيه سياج: ${job.fenceMatch.fenceName}`
+                                : `Warning: ${job.fenceMatch.fenceName}`
+                              : isAr
+                              ? 'خارج السياج'
+                              : 'Outside Fence'}
                           </span>
                         </span>
                       )}

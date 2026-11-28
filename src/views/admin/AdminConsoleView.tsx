@@ -16,6 +16,7 @@ import {
   ChevronRight,
   ChevronUp,
   Clock,
+  Compass,
   CreditCard,
   FileCode2,
   FileText,
@@ -73,6 +74,7 @@ import { DisputesView } from './DisputesView.tsx';
 import { LogisticsView } from './LogisticsView.tsx';
 import { DeliveryNetworkView } from './DeliveryNetworkView.tsx';
 import { DispatchBoardView } from './DispatchBoardView.tsx';
+import { GeofenceMapView } from './GeofenceMapView.tsx';
 
 export type AdminSectionId =
   | 'overview'
@@ -88,6 +90,7 @@ export type AdminSectionId =
   | 'fleet'
   | 'delivery_network'
   | 'dispatch_board'
+  | 'geofences'
   | 'credit_limits'
   | 'credit_upgrades'
   | 'ledger'
@@ -362,6 +365,15 @@ const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
         descAr: 'إدارة التسلسل الجغرافي (المحافظة ← القضاء ← المنطقة) ونطاقات تغطية الموردين.',
         descEn: 'Manage governorates, districts, delivery zones, and supplier coverage maps.',
         icon: MapPin
+      },
+      {
+        id: 'geofences',
+        labelAr: 'السياقات الجغرافية (G1+G2)',
+        labelEn: 'Geofences & Zoning (G1+G2)',
+        descAr: 'إدارة الدوائر والمضلعات الجغرافية، الاكتشاف التلقائي، ومحاكي التغطية.',
+        descEn: 'Manage circle and polygon geofences, automatic discovery, and coverage simulator.',
+        icon: Compass,
+        implemented: true
       }
     ]
   },
@@ -2573,6 +2585,12 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
               onDataChanged={() => fetchOverview(range)}
             />
           )}
+          {activeSection === 'geofences' && (
+            <GeofenceMapView
+              session={userSession}
+              language={language}
+            />
+          )}
           {activeSection === 'audit_log' && renderAuditLog()}
           {activeSection === 'roles_permissions' && renderRolesAndPermissions()}
           {activeSection === 'api_docs' && <ApiDocsView />}
@@ -2589,6 +2607,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
             activeSection !== 'fleet' &&
             activeSection !== 'dispatch_board' &&
             activeSection !== 'delivery_network' &&
+            activeSection !== 'geofences' &&
             activeSection !== 'audit_log' &&
             activeSection !== 'roles_permissions' &&
             activeSection !== 'api_docs' &&

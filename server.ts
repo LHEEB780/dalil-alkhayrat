@@ -13,6 +13,7 @@ import {
 } from './server/routes/adminOrdersRoutes.ts';
 import { adminDeliveryRouter } from './server/routes/adminDeliveryRoutes.ts';
 import { adminDispatchRouter } from './server/routes/adminDispatchRoutes.ts';
+import { adminGeofencesRouter } from './server/routes/adminGeofenceRoutes.ts';
 import { deliveryRouter } from './server/routes/deliveryRoutes.ts';
 import { deliveryPortalRouter } from './server/routes/deliveryPortalRoutes.ts';
 
@@ -36,6 +37,7 @@ async function startServer() {
   app.use('/api/admin/logistics', adminLogisticsRouter);
   app.use('/api/admin/delivery', adminDeliveryRouter);
   app.use('/api/admin/dispatch', adminDispatchRouter);
+  app.use('/api/admin/geofences', adminGeofencesRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/delivery/portal', deliveryPortalRouter);
   app.use('/api/delivery', deliveryRouter);
