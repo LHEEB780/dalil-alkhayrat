@@ -565,6 +565,8 @@ export interface SubOrder {
   statusHistory?: SubOrderStatusHistoryEntry[];
   adminFlags?: SubOrderAdminFlags;
   adminNotes?: AdminInternalNote[];
+  inventoryReceivedAt?: string;
+  inventoryReceiptNotes?: string[];
 }
 
 export interface ParentOrder {
@@ -629,6 +631,27 @@ export interface StoreInventoryItem {
   isNearExpiry: boolean;
   isLowStock: boolean;
   monthlyAverageSales: number;
+}
+
+export type StoreInventoryMovementType =
+  | 'wholesale_receipt'
+  | 'wholesale_return'
+  | 'receipt_shortfall';
+
+export interface StoreInventoryMovement {
+  id: string;
+  storeId: string;
+  barcode: string;
+  productName: string;
+  movementType: StoreInventoryMovementType;
+  qtyPieces: number;
+  unitCostPerPieceIQD?: number;
+  referenceType: 'sub_order' | 'dispute';
+  referenceId: string;
+  at: string;
+  actorType: 'system' | 'admin' | 'supplier' | 'driver' | 'store' | 'delivery_partner';
+  actorName?: string;
+  note?: string;
 }
 
 export interface StorePOSSaleRecord {

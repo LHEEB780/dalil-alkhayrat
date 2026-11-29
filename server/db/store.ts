@@ -20,6 +20,7 @@ import {
   SubOrder,
   ParentOrder,
   StoreInventoryItem,
+  StoreInventoryMovement,
   CollectiveBuyingPool,
   StorePosterConfig,
   ShiftCloseReport,
@@ -88,6 +89,7 @@ import {
   FailedSupplierOrderRule,
   SupplierOrderRuleItem
 } from '../../shared/orderRules.ts';
+import { evaluateExpiryStatus } from '../../shared/expiryAlerts.ts';
 import {
   calculateDeliveryFee,
   getDeliveryOptionsForSupplier,
@@ -208,6 +210,7 @@ class AppDataStore {
   subOrders: SubOrder[] = [...initialSubOrders];
   disputes: Dispute[] = [...initialDisputes];
   storeInventory: StoreInventoryItem[] = [...initialStoreInventory];
+  inventoryMovements: StoreInventoryMovement[] = [];
   collectivePools: CollectiveBuyingPool[] = [...initialCollectivePools];
   posters: StorePosterConfig[] = [...initialPosters];
   shiftReports: ShiftCloseReport[] = [...initialShiftReports];
@@ -5765,6 +5768,276 @@ class AppDataStore {
   }
 
   /**
+   * Receives all delivered wholesale SubOrder items into store inventory in single pieces.
+   * Atomic (rolls back on any error) and idempotent (via order.inventoryReceivedAt).
+   */
+  private receiveSubOrderIntoStoreInventory(
+    order: SubOrder,
+    actor: {
+      actorType: 'system' | 'admin' | 'supplier' | 'driver' | 'store' | 'delivery_partner';
+      actorId?: string;
+      actorName?: string;
+    }
+  ): { received: boolean; notes: string[]; movementsCreated: number } {
+    if (order.inventoryReceivedAt) {
+      return {
+        received: false,
+        notes: order.inventoryReceiptNotes ? [...order.inventoryReceiptNotes] : [],
+        movementsCreated: 0
+      };
+    }
+
+    if (!order.storeId || typeof order.storeId !== 'string') {
+      const err: any = new Error('معرف المتجر مفقود في الطلب عند محاولة استلام المخزون');
+      err.statusCode = 400;
+      throw err;
+    }
+    if (!Array.isArray(order.items) || order.items.length === 0) {
+      const err: any = new Error('الطلب لا يحتوي على أصناف للاستلام في مخزون المتجر');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const touchedSnapshots = new Map<string, StoreInventoryItem>();
+    const addedItemIds: string[] = [];
+    const addedMovementIds: string[] = [];
+    const prevReceivedAt = order.inventoryReceivedAt;
+    const prevReceiptNotes = order.inventoryReceiptNotes
+      ? [...order.inventoryReceiptNotes]
+      : undefined;
+
+    const nowIso = new Date().toISOString();
+    const receiptNotes: string[] = [];
+
+    try {
+      for (const item of order.items) {
+        const rawQty = Number(item.quantity);
+        if (!item.barcode || typeof item.barcode !== 'string' || !Number.isFinite(rawQty) || rawQty <= 0) {
+          const err: any = new Error(
+            `بيانات أو كمية غير صالحة للصنف (${item.productName || item.barcode || 'غير معروف'}) أثناء استلام المخزون`
+          );
+          err.statusCode = 400;
+          throw err;
+        }
+        const rawUnitPrice = Number(item.unitPriceIQD);
+        if (!Number.isFinite(rawUnitPrice) || rawUnitPrice < 0) {
+          const err: any = new Error(
+            `سعر الوحدة غير صالح للصنف (${item.productName || item.barcode}) أثناء استلام المخزون`
+          );
+          err.statusCode = 400;
+          throw err;
+        }
+
+        const itemNotes: string[] = [];
+        const catalogProduct = this.products.find((p) => p.barcode === item.barcode);
+        let pkgQty = 1;
+        if (!catalogProduct) {
+          const missingCatNote = `لم يُعثر على الصنف (${item.barcode} - ${item.productName}) في الكتالوج، تم اعتبار معامل التحويل = 1 قطعة.`;
+          receiptNotes.push(missingCatNote);
+          itemNotes.push(missingCatNote);
+        } else {
+          pkgQty =
+            Number(catalogProduct.packageQuantity) > 0 ? Number(catalogProduct.packageQuantity) : 1;
+        }
+
+        const pieces = Math.round(rawQty * pkgQty);
+        if (!Number.isFinite(pieces) || pieces <= 0) {
+          const err: any = new Error(
+            `تعذر حساب عدد القطع للصنف (${item.productName || item.barcode})`
+          );
+          err.statusCode = 400;
+          throw err;
+        }
+
+        const unitCostPerPiece = Math.round(rawUnitPrice / pkgQty);
+        const existing = this.storeInventory.find(
+          (s) => s.storeId === order.storeId && s.barcode === item.barcode
+        );
+
+        if (existing) {
+          if (!touchedSnapshots.has(existing.id)) {
+            touchedSnapshots.set(existing.id, { ...existing });
+          }
+          const oldQty = Math.max(0, Number(existing.stockQuantity) || 0);
+          const oldCost = Number(existing.costPriceIQD) || 0;
+          const newQty = oldQty + pieces;
+          const weightedCost =
+            newQty > 0
+              ? Math.round((oldQty * oldCost + pieces * unitCostPerPiece) / newQty)
+              : unitCostPerPiece;
+
+          existing.stockQuantity = newQty;
+          existing.costPriceIQD = weightedCost;
+          existing.isLowStock = existing.stockQuantity <= existing.reorderLevel;
+
+          const expiryEval = evaluateExpiryStatus(existing.expiryDate);
+          if (expiryEval) {
+            existing.isNearExpiry = expiryEval.isWithinThreshold;
+          }
+        } else {
+          const retailPrice = Math.round((unitCostPerPiece * 1.15) / 250) * 250;
+          const futureExpiry = new Date(Date.now() + 180 * 24 * 60 * 60 * 1000)
+            .toISOString()
+            .split('T')[0];
+          const defaultExpiryNote = `تاريخ صلاحية افتراضي (+180 يوماً: ${futureExpiry}) للصنف الجديد (${item.barcode}).`;
+          receiptNotes.push(defaultExpiryNote);
+          itemNotes.push(defaultExpiryNote);
+
+          const newInvId = `sinv_${Date.now()}_${Math.random().toString(36).substring(2, 6)}`;
+          const newItem: StoreInventoryItem = {
+            id: newInvId,
+            storeId: order.storeId,
+            barcode: item.barcode,
+            productName: catalogProduct?.nameAr || item.productName,
+            category: catalogProduct?.category || 'مواد غذائية أساسية',
+            unit: 'قطعة/Piece',
+            stockQuantity: pieces,
+            reorderLevel: 5,
+            costPriceIQD: unitCostPerPiece,
+            retailSellingPriceIQD: retailPrice,
+            expiryDate: futureExpiry,
+            isNearExpiry: false,
+            isLowStock: pieces <= 5,
+            monthlyAverageSales: Math.max(10, pieces)
+          };
+          this.storeInventory.unshift(newItem);
+          addedItemIds.push(newInvId);
+        }
+
+        const movId = `imv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+        this.inventoryMovements.unshift({
+          id: movId,
+          storeId: order.storeId,
+          barcode: item.barcode,
+          productName: catalogProduct?.nameAr || item.productName,
+          movementType: 'wholesale_receipt',
+          qtyPieces: pieces,
+          unitCostPerPieceIQD: unitCostPerPiece,
+          referenceType: 'sub_order',
+          referenceId: order.id,
+          at: nowIso,
+          actorType: actor.actorType,
+          actorName: actor.actorName,
+          note: itemNotes.length > 0 ? itemNotes.join(' | ') : undefined
+        });
+        addedMovementIds.push(movId);
+      }
+
+      order.inventoryReceivedAt = nowIso;
+      if (receiptNotes.length > 0) {
+        order.inventoryReceiptNotes = receiptNotes;
+      }
+
+      return {
+        received: true,
+        notes: receiptNotes,
+        movementsCreated: addedMovementIds.length
+      };
+    } catch (err) {
+      for (const [itemId, snap] of touchedSnapshots.entries()) {
+        const target = this.storeInventory.find((s) => s.id === itemId);
+        if (target) {
+          Object.assign(target, snap);
+        }
+      }
+      if (addedItemIds.length > 0) {
+        const addedSet = new Set(addedItemIds);
+        this.storeInventory = this.storeInventory.filter((s) => !addedSet.has(s.id));
+      }
+      if (addedMovementIds.length > 0) {
+        const movSet = new Set(addedMovementIds);
+        this.inventoryMovements = this.inventoryMovements.filter((m) => !movSet.has(m.id));
+      }
+      order.inventoryReceivedAt = prevReceivedAt;
+      order.inventoryReceiptNotes = prevReceiptNotes;
+      throw err;
+    }
+  }
+
+  /**
+   * Reverses store inventory receipt on dispute full_refund + restockToSupplier.
+   * Caps deduction at available store stock (never negative) and logs shortfall for sold remainder.
+   */
+  private reverseSubOrderStoreInventoryReceipt(
+    order: SubOrder,
+    dispute: Dispute,
+    actor: {
+      actorType: 'admin';
+      actorId?: string;
+      actorName?: string;
+    }
+  ): void {
+    if (!order.inventoryReceivedAt) return;
+    const alreadyReversed = this.inventoryMovements.some(
+      (m) => m.referenceType === 'dispute' && m.referenceId === dispute.id
+    );
+    if (alreadyReversed) return;
+
+    const nowIso = new Date().toISOString();
+    for (const item of order.items) {
+      const rawQty = Number(item.quantity);
+      if (!item.barcode || !Number.isFinite(rawQty) || rawQty <= 0) continue;
+
+      const catalogProduct = this.products.find((p) => p.barcode === item.barcode);
+      const pkgQty =
+        catalogProduct && Number(catalogProduct.packageQuantity) > 0
+          ? Number(catalogProduct.packageQuantity)
+          : 1;
+      const expectedPieces = Math.round(rawQty * pkgQty);
+      if (!Number.isFinite(expectedPieces) || expectedPieces <= 0) continue;
+
+      const unitCostPerPiece = Math.round(Number(item.unitPriceIQD) / pkgQty);
+      const inv = this.storeInventory.find(
+        (s) => s.storeId === order.storeId && s.barcode === item.barcode
+      );
+      const availablePieces = inv ? Math.max(0, Number(inv.stockQuantity) || 0) : 0;
+      const returnedPieces = Math.min(expectedPieces, availablePieces);
+      const shortfallPieces = expectedPieces - returnedPieces;
+
+      if (inv && returnedPieces > 0) {
+        inv.stockQuantity = Math.max(0, inv.stockQuantity - returnedPieces);
+        inv.isLowStock = inv.stockQuantity <= inv.reorderLevel;
+      }
+
+      if (returnedPieces > 0) {
+        this.inventoryMovements.unshift({
+          id: `imv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          storeId: order.storeId,
+          barcode: item.barcode,
+          productName: catalogProduct?.nameAr || item.productName,
+          movementType: 'wholesale_return',
+          qtyPieces: -returnedPieces,
+          unitCostPerPieceIQD: unitCostPerPiece,
+          referenceType: 'dispute',
+          referenceId: dispute.id,
+          at: nowIso,
+          actorType: actor.actorType,
+          actorName: actor.actorName,
+          note: `عكس استلام الطلب (${order.id}) وإرجاع ${returnedPieces} قطعة بعد الاسترداد الكامل (${dispute.id})`
+        });
+      }
+
+      if (shortfallPieces > 0) {
+        this.inventoryMovements.unshift({
+          id: `imv_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          storeId: order.storeId,
+          barcode: item.barcode,
+          productName: catalogProduct?.nameAr || item.productName,
+          movementType: 'receipt_shortfall',
+          qtyPieces: -shortfallPieces,
+          unitCostPerPieceIQD: unitCostPerPiece,
+          referenceType: 'dispute',
+          referenceId: dispute.id,
+          at: nowIso,
+          actorType: actor.actorType,
+          actorName: actor.actorName,
+          note: `عجز مخزني عند عكس الطلب (${order.id}): المطلوب ${expectedPieces} قطعة والمتاح ${availablePieces} قطعة (مباع أو مستهلك: ${shortfallPieces} قطعة)`
+        });
+      }
+    }
+  }
+
+  /**
    * Centralized SubOrder State Engine.
    * Enforces valid lifecycle transitions, driver operability, delivery PIN checks,
    * atomic stock return + ledger reversal on cancellation, statusHistory timeline,
@@ -5924,7 +6197,13 @@ class AppDataStore {
     let noteDetails = params.extraHistoryNote || '';
 
     // Apply delivery side-effects
+    let inventoryReceiptResult:
+      | { received: boolean; notes: string[]; movementsCreated: number }
+      | undefined;
     if (params.toStatus === 'delivered') {
+      // Receive delivered wholesale items into store inventory atomically BEFORE committing delivery flags/cash/status
+      inventoryReceiptResult = this.receiveSubOrderIntoStoreInventory(order, params.actor);
+
       if (!order.deliveredAt) {
         order.deliveredAt = nowIso;
       }
@@ -6032,6 +6311,16 @@ class AppDataStore {
       reason: trimmedReason || undefined,
       note: noteDetails || undefined
     });
+
+    if (params.toStatus === 'delivered' && inventoryReceiptResult?.received) {
+      order.statusHistory.push({
+        status: 'delivered',
+        at: nowIso,
+        actorType: 'system',
+        actorName: 'نظام المخزون الآلي',
+        note: 'تم استلام الأصناف في مخزون المتجر'
+      });
+    }
 
     // Auto-create DeliveryJob when supplier/admin approves a platform-delivery order
     if (
@@ -6309,6 +6598,14 @@ class AppDataStore {
       }))
       .sort((a, b) => Number(b.sameSupplier) - Number(a.sameSupplier));
 
+    const inventoryMovements = this.inventoryMovements
+      .filter(
+        (m) =>
+          (m.referenceType === 'sub_order' && m.referenceId === raw.id) ||
+          (m.referenceType === 'dispute' && disputeIds.has(m.referenceId))
+      )
+      .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+
     return {
       order,
       store: store
@@ -6349,6 +6646,7 @@ class AppDataStore {
       disputes,
       adminNotes: raw.adminNotes || [],
       auditLogs,
+      inventoryMovements,
       availableDrivers: activeDriversForSupplier,
       hasActiveCreditInvoice: this.ledgerEntries.some(
         (l) => l.referenceType === 'INVOICE' && l.referenceId === raw.id && !l.isReversed
@@ -6717,6 +7015,13 @@ class AppDataStore {
           reason: cleanReason,
           restockOnCancel: restockFlag,
           extraHistoryNote: `تسوية النزاع (${dispute.id}): استرداد كامل`
+        });
+      }
+      if (restockFlag && order.inventoryReceivedAt) {
+        this.reverseSubOrderStoreInventoryReceipt(order, dispute, {
+          actorType: 'admin',
+          actorId: params.actor.actorId,
+          actorName: params.actor.actorName
         });
       }
       dispute.status = 'resolved';

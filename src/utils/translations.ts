@@ -366,6 +366,9 @@ export interface TranslationDictionary {
   adminOrdLedgerTitle: string;
   adminOrdSiblingsTitle: string;
   adminOrdItemsTitle: string;
+  adminOrdInventoryMovementsTitle: string;
+  adminOrdInventoryMovementsEmpty: string;
+  adminOrdInventoryReceivedAtLabel: string;
   adminOrdNotesTitle: string;
   adminOrdActionApprove: string;
   adminOrdActionAssignDriver: string;
@@ -845,6 +848,9 @@ export const translations: Record<Language, TranslationDictionary> = {
     adminOrdLedgerTitle: 'القيود المالية والحساب الائتماني',
     adminOrdSiblingsTitle: 'الطلبات الشقيقة في نفس الطلب الأب',
     adminOrdItemsTitle: 'تفاصيل الأصناف والكميات',
+    adminOrdInventoryMovementsTitle: 'حركة مخزون المتجر',
+    adminOrdInventoryMovementsEmpty: 'لا توجد حركات مخزون متجر مسجلة لهذا الطلب حتى الآن.',
+    adminOrdInventoryReceivedAtLabel: 'تاريخ الاستلام في مخزون المتجر',
     adminOrdNotesTitle: 'الملاحظات الإدارية الداخلية',
     adminOrdActionApprove: 'اعتماد الطلب',
     adminOrdActionAssignDriver: 'تعيين / تعديل السائق',
@@ -1318,6 +1324,9 @@ export const translations: Record<Language, TranslationDictionary> = {
     adminOrdLedgerTitle: 'Ledger Entries & Credit Account',
     adminOrdSiblingsTitle: 'Sibling Sub-Orders in Same Parent Order',
     adminOrdItemsTitle: 'Line Items Breakdown',
+    adminOrdInventoryMovementsTitle: 'Store Inventory Movements',
+    adminOrdInventoryMovementsEmpty: 'No store inventory movements recorded for this order yet.',
+    adminOrdInventoryReceivedAtLabel: 'Received into Store Inventory',
     adminOrdNotesTitle: 'Internal Admin Notes',
     adminOrdActionApprove: 'Approve Order',
     adminOrdActionAssignDriver: 'Assign / Update Driver',

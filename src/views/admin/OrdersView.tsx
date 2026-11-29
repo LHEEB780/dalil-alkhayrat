@@ -26,7 +26,7 @@ import {
   X
 } from 'lucide-react';
 import { ConfirmWithReasonDialog } from '../../components/admin/ConfirmWithReasonDialog.tsx';
-import { Currency, Language } from '../../types/index.ts';
+import { Currency, Language, StoreInventoryMovement } from '../../types/index.ts';
 import { formatCurrency } from '../../utils/format.ts';
 import { translations } from '../../utils/translations.ts';
 
@@ -89,6 +89,8 @@ interface OrderListItem {
     reason?: string;
     note?: string;
   }[];
+  inventoryReceivedAt?: string;
+  inventoryReceiptNotes?: string[];
 }
 
 interface OrdersListPayload {
@@ -199,6 +201,7 @@ interface OrderDetailPayload {
     summaryEn?: string;
     reason?: string;
   }[];
+  inventoryMovements?: StoreInventoryMovement[];
   availableDrivers: {
     id: string;
     name: string;
@@ -1263,6 +1266,99 @@ export const OrdersView: React.FC<OrdersViewProps> = ({
                           <div className="text-[11px] text-[#4A4747] mt-1">{led.descriptionAr}</div>
                         </div>
                       ))}
+                    </div>
+                  )}
+                </div>
+
+                {/* Store Inventory Movements (Read-Only) */}
+                <div className="rounded-xl border border-[#E5E7EB] p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="text-xs font-extrabold text-[#221F1F] flex items-center gap-1.5">
+                      <Package className="w-4 h-4 text-[#00A046]" />
+                      <span>{t.adminOrdInventoryMovementsTitle}</span>
+                    </div>
+                    {detail.order.inventoryReceivedAt && (
+                      <span className="text-[10px] font-bold text-[#00A046] bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded-md">
+                        {t.adminOrdInventoryReceivedAtLabel}: {formatDate(detail.order.inventoryReceivedAt)}
+                      </span>
+                    )}
+                  </div>
+                  {detail.order.inventoryReceiptNotes && detail.order.inventoryReceiptNotes.length > 0 && (
+                    <div className="space-y-1">
+                      {detail.order.inventoryReceiptNotes.map((rNote, idx) => (
+                        <div
+                          key={`rnote_${idx}`}
+                          className="p-2 rounded-lg bg-amber-50/70 border border-amber-200 text-[11px] font-semibold text-amber-900"
+                        >
+                          {rNote}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                  {!detail.inventoryMovements || detail.inventoryMovements.length === 0 ? (
+                    <p className="text-xs text-[#797878]">{t.adminOrdInventoryMovementsEmpty}</p>
+                  ) : (
+                    <div className="space-y-2">
+                      {detail.inventoryMovements.map((mov) => {
+                        const typeMeta =
+                          mov.movementType === 'wholesale_receipt'
+                            ? {
+                                label: isAr ? 'استلام جملة' : 'Wholesale Receipt',
+                                cls: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+                                qtyCls: 'text-[#00A046]'
+                              }
+                            : mov.movementType === 'wholesale_return'
+                            ? {
+                                label: isAr ? 'عكس/إرجاع جملة' : 'Wholesale Return',
+                                cls: 'bg-rose-50 text-rose-800 border-rose-200',
+                                qtyCls: 'text-rose-700'
+                              }
+                            : {
+                                label: isAr ? 'عجز مخزني (مباع)' : 'Receipt Shortfall',
+                                cls: 'bg-amber-50 text-amber-800 border-amber-200',
+                                qtyCls: 'text-amber-800'
+                              };
+                        return (
+                          <div
+                            key={mov.id}
+                            className="p-2.5 rounded-lg bg-[#F9FAFB] border border-[#E5E7EB] text-xs space-y-1"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-1.5 min-w-0">
+                                <span
+                                  className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] font-extrabold ${typeMeta.cls}`}
+                                >
+                                  {typeMeta.label}
+                                </span>
+                                <span className="font-bold text-[#221F1F] truncate">
+                                  {mov.productName}
+                                </span>
+                              </div>
+                              <span className={`shrink-0 font-black ${typeMeta.qtyCls}`}>
+                                {mov.qtyPieces > 0 ? `+${mov.qtyPieces}` : mov.qtyPieces}{' '}
+                                {isAr ? 'قطعة' : 'pcs'}
+                              </span>
+                            </div>
+                            <div className="flex items-center justify-between gap-2 text-[10px] text-[#797878]">
+                              <span>
+                                {mov.barcode} • {mov.referenceType === 'dispute' ? (isAr ? 'نزاع' : 'Dispute') : (isAr ? 'طلب' : 'Order')}: {mov.referenceId}
+                                {mov.unitCostPerPieceIQD !== undefined
+                                  ? ` • ${formatCurrency(mov.unitCostPerPieceIQD, currency, language)}/${isAr ? 'قطعة' : 'pc'}`
+                                  : ''}
+                              </span>
+                              <span>{formatDate(mov.at)}</span>
+                            </div>
+                            {mov.actorName && (
+                              <div className="text-[10px] text-[#4A4747]">
+                                {isAr ? 'بواسطة:' : 'By:'} {mov.actorName} ({mov.actorType})
+                              </div>
+                            )}
+                            {mov.note && (
+                              <div className="text-[11px] text-[#374151] font-medium">{mov.note}</div>
+                            )}
+                          </div>
+                        );
+                      })}
                     </div>
                   )}
                 </div>
