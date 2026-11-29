@@ -94,10 +94,27 @@ deliveryPortalRouter.post('/availability', (req: Request, res: Response) => {
   }
 });
 
+deliveryPortalRouter.get('/me/fences', (req: Request, res: Response) => {
+  try {
+    const data = db.getDeliveryPortalMyFences(req.deliverySessionToken!);
+    return res.json({ success: true, data });
+  } catch (err: any) {
+    return res.status(err?.statusCode || 400).json({
+      success: false,
+      message: err?.message || 'تعذر جلب مناطق التغطية المسندة'
+    });
+  }
+});
+
 // Static job sub-routes MUST precede parameterized `/jobs/:id/...` routes
 deliveryPortalRouter.get('/jobs/available', (req: Request, res: Response) => {
   try {
-    const data = db.getAvailablePortalJobs(req.deliverySessionToken!);
+    const driverId = typeof req.query?.driverId === 'string' ? req.query.driverId : undefined;
+    const vehicleId = typeof req.query?.vehicleId === 'string' ? req.query.vehicleId : undefined;
+    const data = db.getAvailablePortalJobs(req.deliverySessionToken!, {
+      driverId,
+      vehicleId
+    });
     return res.json({ success: true, data });
   } catch (err: any) {
     return res.status(err?.statusCode || 400).json({

@@ -6,9 +6,12 @@ import {
   Map as GoogleMap,
   AdvancedMarker,
   Pin,
-  useApiLoadingStatus,
-  useMap
+  useApiLoadingStatus
 } from '@vis.gl/react-google-maps';
+import {
+  GeofenceShapesLayer,
+  getFenceAnchor
+} from '../../components/maps/GeofenceShapesLayer.tsx';
 import {
   AlertCircle,
   CheckCircle2,
@@ -143,177 +146,7 @@ const DEFAULT_FORM_STATE: EditorFormState = {
   polygonPoints: []
 };
 
-function getFenceAnchor(fence: GeoFence): { lat: number; lng: number } | null {
-  if (fence.shape === 'circle' && fence.center) {
-    return fence.center;
-  }
-  if (fence.shape === 'polygon' && fence.polygon && fence.polygon.length > 0) {
-    const sum = fence.polygon.reduce(
-      (acc, p) => ({ lat: acc.lat + p.lat, lng: acc.lng + p.lng }),
-      { lat: 0, lng: 0 }
-    );
-    return {
-      lat: Number((sum.lat / fence.polygon.length).toFixed(6)),
-      lng: Number((sum.lng / fence.polygon.length).toFixed(6))
-    };
-  }
-  return null;
-}
 
-interface ImperativeShapesLayerProps {
-  fences: GeoFence[];
-  selectedFenceId: string | null;
-  editMode: 'none' | 'create' | 'edit';
-  formData: EditorFormState;
-  pickTarget: 'none' | 'simulator' | 'locate';
-  onSelectFence: (fence: GeoFence) => void;
-  onMapPickPoint: (lat: number, lng: number) => void;
-}
-
-const ImperativeShapesLayer: React.FC<ImperativeShapesLayerProps> = ({
-  fences,
-  selectedFenceId,
-  editMode,
-  formData,
-  pickTarget,
-  onSelectFence,
-  onMapPickPoint
-}) => {
-  const map = useMap();
-  const overlaysRef = useRef<Array<{ setMap: (m: null) => void }>>([]);
-
-  // Direct map-click listener (never uses deprecated google.maps.drawing)
-  useEffect(() => {
-    if (!map || typeof google === 'undefined' || !google.maps?.event) return;
-    const isInteractivePick = editMode !== 'none' || pickTarget !== 'none';
-    if (!isInteractivePick) return;
-
-    const listener = map.addListener('click', (ev: google.maps.MapMouseEvent) => {
-      if (!ev.latLng) return;
-      const lat = Number(ev.latLng.lat().toFixed(6));
-      const lng = Number(ev.latLng.lng().toFixed(6));
-      onMapPickPoint(lat, lng);
-    });
-
-    return () => {
-      google.maps.event.removeListener(listener);
-    };
-  }, [map, editMode, pickTarget, onMapPickPoint]);
-
-  // Center map on selected fence when changed
-  useEffect(() => {
-    if (!map || !selectedFenceId) return;
-    const target = fences.find((f) => f.id === selectedFenceId);
-    const anchor = target ? getFenceAnchor(target) : null;
-    if (anchor) {
-      map.panTo(anchor);
-    }
-  }, [map, selectedFenceId, fences]);
-
-  // Draw persisted circles and polygons plus active editor draft shape using core Maps primitives
-  useEffect(() => {
-    if (!map || typeof google === 'undefined' || !google.maps) return;
-
-    overlaysRef.current.forEach((ov) => ov.setMap(null));
-    overlaysRef.current = [];
-
-    const created: Array<{ setMap: (m: null) => void }> = [];
-
-    for (const fence of fences) {
-      if (fence.status === 'archived') continue;
-      if (editMode === 'edit' && selectedFenceId === fence.id) continue;
-
-      const isSelected = selectedFenceId === fence.id;
-      const fillOpacity = isSelected ? 0.28 : 0.14;
-      const strokeWeight = isSelected ? 3 : 2;
-
-      if (fence.shape === 'circle' && fence.center && fence.radiusMeters && google.maps.Circle) {
-        const circle = new google.maps.Circle({
-          map,
-          center: fence.center,
-          radius: fence.radiusMeters,
-          fillColor: fence.color || '#3b82f6',
-          fillOpacity,
-          strokeColor: fence.color || '#3b82f6',
-          strokeOpacity: 0.9,
-          strokeWeight,
-          clickable: editMode === 'none' && pickTarget === 'none'
-        });
-        circle.addListener('click', () => onSelectFence(fence));
-        created.push(circle);
-      } else if (
-        fence.shape === 'polygon' &&
-        fence.polygon &&
-        fence.polygon.length >= 3 &&
-        google.maps.Polygon
-      ) {
-        const polygon = new google.maps.Polygon({
-          map,
-          paths: fence.polygon,
-          fillColor: fence.color || '#3b82f6',
-          fillOpacity,
-          strokeColor: fence.color || '#3b82f6',
-          strokeOpacity: 0.9,
-          strokeWeight,
-          clickable: editMode === 'none' && pickTarget === 'none'
-        });
-        polygon.addListener('click', () => onSelectFence(fence));
-        created.push(polygon);
-      }
-    }
-
-    // Active editor preview overlay
-    if (editMode !== 'none') {
-      if (formData.shape === 'circle' && google.maps.Circle) {
-        const draftCircle = new google.maps.Circle({
-          map,
-          center: { lat: formData.centerLat, lng: formData.centerLng },
-          radius: Math.max(100, formData.radiusMeters || 5000),
-          fillColor: formData.color || '#3b82f6',
-          fillOpacity: 0.3,
-          strokeColor: formData.color || '#3b82f6',
-          strokeOpacity: 1,
-          strokeWeight: 3,
-          clickable: false
-        });
-        created.push(draftCircle);
-      } else if (formData.shape === 'polygon') {
-        if (formData.polygonPoints.length >= 3 && google.maps.Polygon) {
-          const draftPolygon = new google.maps.Polygon({
-            map,
-            paths: formData.polygonPoints,
-            fillColor: formData.color || '#3b82f6',
-            fillOpacity: 0.3,
-            strokeColor: formData.color || '#3b82f6',
-            strokeOpacity: 1,
-            strokeWeight: 3,
-            clickable: false
-          });
-          created.push(draftPolygon);
-        } else if (formData.polygonPoints.length >= 2 && google.maps.Polyline) {
-          const draftLine = new google.maps.Polyline({
-            map,
-            path: formData.polygonPoints,
-            strokeColor: formData.color || '#3b82f6',
-            strokeOpacity: 1,
-            strokeWeight: 3,
-            clickable: false
-          });
-          created.push(draftLine);
-        }
-      }
-    }
-
-    overlaysRef.current = created;
-
-    return () => {
-      overlaysRef.current.forEach((ov) => ov.setMap(null));
-      overlaysRef.current = [];
-    };
-  }, [map, fences, selectedFenceId, editMode, formData, pickTarget, onSelectFence]);
-
-  return null;
-};
 
 interface GeofenceMapSurfaceProps {
   isAr: boolean;
@@ -383,14 +216,25 @@ const GeofenceMapSurface: React.FC<GeofenceMapSurfaceProps> = ({
         internalUsageAttributionIds={['gmp_mcp_codeassist_v1_aistudio']}
         style={{ width: '100%', height: '100%' }}
       >
-        <ImperativeShapesLayer
+        <GeofenceShapesLayer
           fences={fences}
           selectedFenceId={selectedFence?.id || null}
-          editMode={editMode}
-          formData={formData}
-          pickTarget={pickTarget}
+          skipFenceId={editMode === 'edit' ? selectedFence?.id || null : null}
+          clickable={editMode === 'none' && pickTarget === 'none'}
+          draftShape={
+            editMode !== 'none'
+              ? {
+                  shape: formData.shape,
+                  color: formData.color,
+                  centerLat: formData.centerLat,
+                  centerLng: formData.centerLng,
+                  radiusMeters: formData.radiusMeters,
+                  polygonPoints: formData.polygonPoints
+                }
+              : null
+          }
           onSelectFence={onSelectFence}
-          onMapPickPoint={onMapPickPoint}
+          onMapClick={editMode !== 'none' || pickTarget !== 'none' ? onMapPickPoint : undefined}
         />
 
         {activeFences.map((f) => {

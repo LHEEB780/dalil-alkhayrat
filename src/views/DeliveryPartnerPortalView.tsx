@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
 import {
   Truck,
   Package,
@@ -22,7 +22,12 @@ import {
   Snowflake,
   Boxes,
   ChevronDown,
-  ChevronUp
+  ChevronUp,
+  Compass,
+  List,
+  Map as MapIcon,
+  LocateFixed,
+  X
 } from 'lucide-react';
 import {
   Language,
@@ -32,6 +37,10 @@ import {
 } from '../types/index.ts';
 import { translations } from '../utils/translations.ts';
 import { formatCurrency } from '../utils/format.ts';
+import { GeoFence, pointInFence } from '../../shared/geofence.ts';
+import type { PortalFenceItem, PortalJobFenceInfo } from '../components/delivery/PortalFencesMap.tsx';
+
+const LazyPortalFencesMap = React.lazy(() => import('../components/delivery/PortalFencesMap.tsx'));
 
 interface DeliveryPartnerPortalViewProps {
   language: Language;
@@ -60,16 +69,16 @@ interface PortalJob {
     address: string;
     city: string;
     phone?: string;
-    lat?: number;
-    lng?: number;
+    lat?: number | null;
+    lng?: number | null;
   };
   dropoff: {
     name: string;
     address: string;
     city: string;
     phone?: string;
-    lat?: number;
-    lng?: number;
+    lat?: number | null;
+    lng?: number | null;
   };
   requiredTemperature: 'ambient' | 'chilled' | 'frozen';
   totalUnits: number;
@@ -115,6 +124,7 @@ interface PortalJob {
   warnings?: string[];
   warningsAr?: string[];
   warningsEn?: string[];
+  fenceInfo?: PortalJobFenceInfo;
   rank?: number;
 }
 
@@ -222,6 +232,76 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
   const [failReasonCode, setFailReasonCode] = useState<DeliveryJobFailureReasonCode>('store_closed');
   const [failNote, setFailNote] = useState('');
 
+  // Phase G3b Geofencing & Lazy Map State
+  const [myFences, setMyFences] = useState<PortalFenceItem[]>([]);
+  const [availableViewMode, setAvailableViewMode] = useState<'list' | 'map'>('list');
+  const [highlightedJobId, setHighlightedJobId] = useState<string | null>(null);
+  const [mapModalConfig, setMapModalConfig] = useState<
+    | { mode: 'single_job'; job: PortalJob }
+    | { mode: 'fences_overview'; fenceId: string }
+    | null
+  >(null);
+
+  // Optional local-only browser geolocation (NEVER sent to server or persisted)
+  const [geoPromptDismissed, setGeoPromptDismissed] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem('dalil_portal_geo_prompt_seen') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const [driverCoords, setDriverCoords] = useState<{ lat: number; lng: number } | null>(null);
+  const [geoBusy, setGeoBusy] = useState(false);
+  const [geoErrorMsg, setGeoErrorMsg] = useState<string | null>(null);
+
+  const localMatchingFences = useMemo(() => {
+    if (!driverCoords || myFences.length === 0) return [];
+    return myFences.filter((f) =>
+      pointInFence(driverCoords, { ...f, status: 'active' } as GeoFence)
+    );
+  }, [driverCoords, myFences]);
+
+  const dismissGeoPrompt = useCallback(() => {
+    setGeoPromptDismissed(true);
+    try {
+      sessionStorage.setItem('dalil_portal_geo_prompt_seen', '1');
+    } catch {
+      // Ignore storage failures
+    }
+  }, []);
+
+  const requestBrowserGeolocation = useCallback(() => {
+    dismissGeoPrompt();
+    setGeoErrorMsg(null);
+    if (typeof navigator === 'undefined' || !navigator.geolocation) {
+      setGeoErrorMsg(
+        isAr
+          ? 'المتصفح لا يدعم تحديد الموقع — تستمر المهام والشارات بشكل طبيعي.'
+          : 'Geolocation is unsupported — jobs and badges continue normally.'
+      );
+      return;
+    }
+    setGeoBusy(true);
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setGeoBusy(false);
+        setDriverCoords({
+          lat: Number(pos.coords.latitude.toFixed(6)),
+          lng: Number(pos.coords.longitude.toFixed(6))
+        });
+      },
+      () => {
+        setGeoBusy(false);
+        setGeoErrorMsg(
+          isAr
+            ? 'تعذر الحصول على الموقع أو تم رفض الإذن — تستمر القوائم والشارات بشكل طبيعي.'
+            : 'Location permission denied or unavailable — lists and badges work normally.'
+        );
+      },
+      { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
+    );
+  }, [dismissGeoPrompt, isAr]);
+
   const showToast = useCallback((type: 'success' | 'error', text: string) => {
     setToast({ type, text });
     setTimeout(() => {
@@ -255,13 +335,18 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
     if (!sessionToken) return;
     setLoadingData(true);
     try {
-      const [meRes, availRes, mineRes, earnRes] = await Promise.all([
+      const availQuery = selectedDriverId
+        ? `/jobs/available?driverId=${encodeURIComponent(selectedDriverId)}`
+        : '/jobs/available';
+      const [meRes, fencesRes, availRes, mineRes, earnRes] = await Promise.all([
         portalFetch('/me'),
-        portalFetch('/jobs/available'),
+        portalFetch('/me/fences').catch(() => ({ data: [] })),
+        portalFetch(availQuery),
         portalFetch('/jobs/mine'),
         portalFetch('/earnings')
       ]);
       setMeData(meRes.data);
+      setMyFences(Array.isArray(fencesRes?.data) ? fencesRes.data : []);
       setAvailableJobs(availRes.data || []);
       setMyJobs(mineRes.data || []);
       setEarnings(earnRes.data || null);
@@ -277,7 +362,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
     } finally {
       setLoadingData(false);
     }
-  }, [sessionToken, portalFetch, showToast, isAr]);
+  }, [sessionToken, selectedDriverId, portalFetch, showToast, isAr]);
 
   useEffect(() => {
     if (sessionToken) {
@@ -438,6 +523,71 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
     if (temp === 'frozen') return isAr ? 'مجمدة (Frozen)' : 'Frozen';
     return isAr ? 'اعتيادية (Ambient)' : 'Ambient';
   };
+
+  const renderFenceBadge = (job: PortalJob) => {
+    const info = job.fenceInfo;
+    if (!info || info.hasActiveFences === false) return null;
+
+    if (info.status === 'inside') {
+      const names =
+        (isAr ? info.myFenceNamesAr : info.myFenceNamesEn)?.join('، ') ||
+        info.myFenceNames.join('، ');
+      return (
+        <span
+          data-testid={`portal-job-fence-badge-${job.id}`}
+          className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-50 text-[#0B5D32] border border-emerald-200 inline-flex items-center gap-1"
+        >
+          <ShieldCheck className="w-3 h-3 shrink-0" />
+          <span>
+            {t.partnerPortalInsideZonePrefix} {names}
+          </span>
+        </span>
+      );
+    }
+
+    if (info.status === 'location_missing') {
+      return (
+        <span
+          data-testid={`portal-job-fence-badge-${job.id}`}
+          className="text-[10px] font-black px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-300 inline-flex items-center gap-1"
+        >
+          <MapPin className="w-3 h-3 shrink-0" />
+          <span>{t.partnerPortalLocationMissingBadge}</span>
+        </span>
+      );
+    }
+
+    const firstWarn =
+      (isAr ? info.warningsAr?.[0] : info.warningsEn?.[0]) ||
+      info.warnings?.[0] ||
+      t.partnerPortalOutsideZoneDefault;
+
+    return (
+      <span
+        data-testid={`portal-job-fence-badge-${job.id}`}
+        className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 inline-flex items-center gap-1"
+      >
+        <AlertTriangle className="w-3 h-3 shrink-0" />
+        <span>
+          {t.partnerPortalOutsideZonePrefix} {firstWarn}
+        </span>
+      </span>
+    );
+  };
+
+  const handleViewJobFromMap = useCallback((jobId: string) => {
+    setAvailableViewMode('list');
+    setHighlightedJobId(jobId);
+    setTimeout(() => {
+      const el = document.getElementById(`portal-job-card-${jobId}`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }, 80);
+    setTimeout(() => {
+      setHighlightedJobId((prev) => (prev === jobId ? null : prev));
+    }, 4000);
+  }, []);
 
   // ================= LOGIN VIEW =================
   if (!sessionToken || !meData) {
@@ -703,6 +853,10 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               onClick={() => {
                 setSessionToken(null);
                 setMeData(null);
+                setMyFences([]);
+                setDriverCoords(null);
+                setAvailableViewMode('list');
+                setMapModalConfig(null);
                 onLogout();
               }}
               data-testid="partner-portal-logout-btn"
@@ -835,19 +989,163 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
           </div>
         )}
 
+        {/* Optional One-Time Local Geolocation Consent Banner */}
+        {!geoPromptDismissed && !driverCoords && (
+          <div
+            data-testid="portal-geo-consent-banner"
+            className="bg-white rounded-2xl border border-blue-200 p-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+          >
+            <div className="flex items-start gap-2.5">
+              <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+                <LocateFixed className="w-4 h-4" />
+              </div>
+              <div>
+                <div className="text-xs font-black text-[#1F2328]">
+                  {t.partnerPortalGeoConsentTitle}
+                </div>
+                <p className="text-[11px] text-[#6B7280] mt-0.5 leading-relaxed">
+                  {t.partnerPortalGeoConsentDesc}
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                data-testid="portal-geo-later-btn"
+                onClick={dismissGeoPrompt}
+                className="px-3.5 py-2 rounded-xl border border-[#E5E7EB] bg-white hover:bg-gray-50 text-xs font-bold text-[#6B7280] cursor-pointer"
+              >
+                {t.partnerPortalGeoLaterBtn}
+              </button>
+              <button
+                type="button"
+                data-testid="portal-geo-allow-btn"
+                disabled={geoBusy}
+                onClick={requestBrowserGeolocation}
+                className="px-4 py-2 rounded-xl bg-[#00A046] hover:bg-[#008A3C] text-white text-xs font-black cursor-pointer disabled:opacity-60"
+              >
+                {t.partnerPortalGeoAllowBtn}
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Local-Only Geolocation Status Bar (never sent to server) */}
+        {driverCoords && myFences.length > 0 && (
+          <div
+            data-testid="portal-local-geo-status"
+            className={`rounded-2xl border px-3.5 py-2.5 text-xs font-bold flex items-center justify-between gap-2 flex-wrap ${
+              localMatchingFences.length > 0
+                ? 'bg-emerald-50 border-emerald-200 text-[#0B5D32]'
+                : 'bg-amber-50 border-amber-200 text-amber-800'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              <LocateFixed className="w-4 h-4 shrink-0" />
+              <span>
+                {localMatchingFences.length > 0
+                  ? `${t.partnerPortalInsideZonePrefix} ${localMatchingFences
+                      .map((f) => (isAr ? f.nameAr : f.nameEn))
+                      .join('، ')}`
+                  : t.partnerPortalOutsideZoneDefault}
+              </span>
+              <span className="text-[10px] opacity-75">
+                ({isAr ? 'محلي على جهازك' : 'Local device only'})
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={requestBrowserGeolocation}
+              disabled={geoBusy}
+              className="text-[11px] font-black underline cursor-pointer"
+            >
+              {isAr ? 'تحديث موقعي' : 'Refresh'}
+            </button>
+          </div>
+        )}
+
+        {geoErrorMsg && !driverCoords && (
+          <div
+            data-testid="portal-local-geo-fallback"
+            className="rounded-2xl border border-[#E5E7EB] bg-white px-3.5 py-2.5 text-[11px] font-bold text-[#6B7280] flex items-center justify-between gap-2"
+          >
+            <span>{geoErrorMsg}</span>
+            <button
+              type="button"
+              onClick={() => setGeoErrorMsg(null)}
+              className="text-gray-400 hover:text-gray-700 cursor-pointer"
+            >
+              ✕
+            </button>
+          </div>
+        )}
+
         {/* ================= TAB 1: AVAILABLE JOBS ================= */}
         {activeTab === 'available' && (
           <div className="space-y-3">
-            <div className="flex items-center justify-between">
-              <h2 className="text-sm sm:text-base font-black text-[#1F2328]">
-                {t.partnerPortalTabAvailable} ({availableJobs.length})
-              </h2>
-              <span className="text-[11px] text-[#6B7280] font-bold">
-                {isAr ? 'مفلترة حسب مناطق التغطية' : 'Filtered by coverage zones'}
-              </span>
+            <div className="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h2 className="text-sm sm:text-base font-black text-[#1F2328]">
+                  {t.partnerPortalTabAvailable} ({availableJobs.length})
+                </h2>
+                <span className="text-[11px] text-[#6B7280] font-bold">
+                  {isAr ? 'مفلترة حسب مناطق التغطية' : 'Filtered by coverage zones'}
+                </span>
+              </div>
+
+              {/* List / Lazy Map Toggle */}
+              <div className="flex items-center gap-1 bg-white border border-[#E5E7EB] rounded-xl p-1 text-xs font-black">
+                <button
+                  type="button"
+                  data-testid="portal-available-view-list"
+                  onClick={() => setAvailableViewMode('list')}
+                  className={`px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition ${
+                    availableViewMode === 'list'
+                      ? 'bg-[#00A046] text-white'
+                      : 'text-[#6B7280] hover:text-[#1F2328]'
+                  }`}
+                >
+                  <List className="w-3.5 h-3.5" />
+                  <span>{t.partnerPortalListViewBtn}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="portal-available-view-map"
+                  onClick={() => setAvailableViewMode('map')}
+                  className={`px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition ${
+                    availableViewMode === 'map'
+                      ? 'bg-[#00A046] text-white'
+                      : 'text-[#6B7280] hover:text-[#1F2328]'
+                  }`}
+                >
+                  <MapIcon className="w-3.5 h-3.5" />
+                  <span>{t.partnerPortalShowMapBtn}</span>
+                </button>
+              </div>
             </div>
 
-            {availableJobs.length === 0 ? (
+            {availableViewMode === 'map' ? (
+              <Suspense
+                fallback={
+                  <div className="w-full h-72 bg-white rounded-2xl border border-[#E5E7EB] flex items-center justify-center text-xs font-bold text-[#6B7280] gap-2">
+                    <RefreshCw className="w-4 h-4 animate-spin text-[#00A046]" />
+                    <span>{isAr ? 'جاري تحميل الخريطة...' : 'Loading map...'}</span>
+                  </div>
+                }
+              >
+                <LazyPortalFencesMap
+                  mode="available_jobs"
+                  language={language}
+                  currency={currency}
+                  fences={myFences}
+                  jobs={availableJobs}
+                  driverCoords={driverCoords}
+                  onRequestMyLocation={requestBrowserGeolocation}
+                  onViewJobInList={handleViewJobFromMap}
+                  buildExternalMapsUrl={buildMapsUrl as any}
+                />
+              </Suspense>
+            ) : availableJobs.length === 0 ? (
               <div className="bg-white rounded-2xl border border-[#E5E7EB] p-8 text-center space-y-2">
                 <Package className="w-10 h-10 text-gray-300 mx-auto" />
                 <p className="text-sm font-black text-[#1F2328]">
@@ -871,12 +1169,18 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                     meData.drivers.find((d) => d.id === chosenDrvId)?.assignedVehicleId ||
                     (job.eligibleVehicleIds && job.eligibleVehicleIds[0]) ||
                     '';
+                  const isHighlighted = highlightedJobId === job.id;
 
                   return (
                     <div
                       key={job.id}
+                      id={`portal-job-card-${job.id}`}
                       data-testid={`portal-available-job-${job.id}`}
-                      className="bg-white rounded-2xl border border-[#E5E7EB] p-4 shadow-2xs space-y-3 flex flex-col justify-between"
+                      className={`bg-white rounded-2xl border p-4 shadow-2xs space-y-3 flex flex-col justify-between transition ${
+                        isHighlighted
+                          ? 'border-[#00A046] ring-2 ring-[#00A046]/25'
+                          : 'border-[#E5E7EB]'
+                      }`}
                     >
                       <div className="space-y-3">
                         <div className="flex items-start justify-between gap-2">
@@ -888,6 +1192,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                               <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-[#0B5D32] border border-emerald-200">
                                 {isAr ? job.zoneNameAr || job.governorateNameAr : job.zoneNameEn || job.governorateNameEn}
                               </span>
+                              {renderFenceBadge(job)}
                               {job.paymentMethod === 'cod' ? (
                                 <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
                                   {isAr ? 'تحصيل كاش COD' : 'COD'}
@@ -1129,6 +1434,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                             >
                               {isAr ? statusMeta.ar : statusMeta.en}
                             </span>
+                            {renderFenceBadge(job)}
                             {job.paymentMethod === 'cod' && (
                               <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
                                 {isAr
@@ -1356,15 +1662,26 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
                           {/* Secondary actions row */}
                           <div className="flex items-center justify-between gap-2 flex-wrap">
-                            <a
-                              href={buildMapsUrl(job)}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="min-h-[40px] px-3 rounded-xl border border-[#E5E7EB] bg-white hover:bg-gray-50 text-xs font-bold text-[#1F2328] inline-flex items-center gap-1.5"
-                            >
-                              <Navigation className="w-3.5 h-3.5 text-blue-600" />
-                              <span>{t.partnerPortalMapsBtn}</span>
-                            </a>
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <a
+                                href={buildMapsUrl(job)}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="min-h-[40px] px-3 rounded-xl border border-[#E5E7EB] bg-white hover:bg-gray-50 text-xs font-bold text-[#1F2328] inline-flex items-center gap-1.5"
+                              >
+                                <Navigation className="w-3.5 h-3.5 text-blue-600" />
+                                <span>{t.partnerPortalMapsBtn}</span>
+                              </a>
+                              <button
+                                type="button"
+                                data-testid={`portal-job-show-on-map-${job.id}`}
+                                onClick={() => setMapModalConfig({ mode: 'single_job', job })}
+                                className="min-h-[40px] px-3 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-black text-[#0B5D32] inline-flex items-center gap-1.5 cursor-pointer"
+                              >
+                                <MapIcon className="w-3.5 h-3.5" />
+                                <span>{t.partnerPortalShowOnMapBtn}</span>
+                              </button>
+                            </div>
 
                             <button
                               type="button"
@@ -1613,10 +1930,10 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             {/* Vehicles Roster */}
             <div className="bg-white rounded-2xl border border-[#E5E7EB] p-4 space-y-2.5">
               <h3 className="text-xs sm:text-sm font-black text-[#1F2328]">
-                {isAr ? `المركبات (${meData.vehicles.length})` : `Vehicles (${meData.vehicles.length})`}
+                {isAr ? `المركبات (${(meData.vehicles || []).length})` : `Vehicles (${(meData.vehicles || []).length})`}
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
-                {meData.vehicles.map((v) => (
+                {(meData.vehicles || []).map((v) => (
                   <div
                     key={v.id}
                     className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-1 text-xs"
@@ -1628,12 +1945,133 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                       </span>
                     </div>
                     <div className="text-[11px] text-[#6B7280]">
-                      {v.brandModel} • {v.capacityUnits} {isAr ? 'وحدة' : 'units'} •{' '}
-                      {v.supportedTemperatures.join(', ')}
+                      {v.makeModel || v.brandModel || '—'} • {v.capacityUnits} {isAr ? 'وحدة' : 'units'} •{' '}
+                      {(v.temperatureSupport || v.supportedTemperatures || []).join(', ') || '—'}
                     </div>
                   </div>
                 ))}
               </div>
+            </div>
+
+            {/* My Work Zones (Geofences assigned to this partner / driver / vehicles) */}
+            <div
+              data-testid="portal-my-work-zones"
+              className="bg-white rounded-2xl border border-[#E5E7EB] p-4 space-y-3"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="text-xs sm:text-sm font-black text-[#1F2328] flex items-center gap-2">
+                  <Compass className="w-4 h-4 text-[#00A046]" />
+                  <span>
+                    {t.partnerPortalMyWorkZonesTitle} ({myFences.length})
+                  </span>
+                </h3>
+                {myFences.length > 0 && (
+                  <button
+                    type="button"
+                    data-testid="portal-zones-show-all-map"
+                    onClick={() =>
+                      setMapModalConfig({ mode: 'fences_overview', fenceId: myFences[0].id })
+                    }
+                    className="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-black text-[#0B5D32] inline-flex items-center gap-1 cursor-pointer"
+                  >
+                    <MapIcon className="w-3.5 h-3.5" />
+                    <span>{t.partnerPortalShowOnMapBtn}</span>
+                  </button>
+                )}
+              </div>
+
+              {myFences.length === 0 ? (
+                <div
+                  data-testid="portal-no-work-zones"
+                  className="p-5 rounded-xl bg-[#F8FAFC] border border-dashed border-[#E5E7EB] text-center space-y-1"
+                >
+                  <Compass className="w-7 h-7 text-gray-300 mx-auto" />
+                  <div className="text-xs font-black text-[#1F2328]">
+                    {t.partnerPortalNoWorkZones}
+                  </div>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                  {myFences.map((fence) => {
+                    const purposeLabel =
+                      fence.purpose === 'supplier_exclusive'
+                        ? isAr
+                          ? 'توزيع حصري للمورد'
+                          : 'Supplier Exclusive'
+                        : fence.purpose === 'restricted'
+                        ? isAr
+                          ? 'منطقة مقيدة'
+                          : 'Restricted'
+                        : fence.purpose === 'governorate'
+                        ? isAr
+                          ? 'نطاق محافظة'
+                          : 'Governorate'
+                        : isAr
+                        ? 'نطاق توصيل'
+                        : 'Delivery Zone';
+                    const enforcementLabel =
+                      fence.enforcement === 'strict_block'
+                        ? isAr
+                          ? 'إلزامي صارم'
+                          : 'Strict'
+                        : isAr
+                        ? 'تنبيه فقط'
+                        : 'Warning Only';
+
+                    return (
+                      <div
+                        key={fence.id}
+                        data-testid={`portal-work-zone-${fence.id}`}
+                        className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-2 text-xs"
+                      >
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="w-3 h-3 rounded-full shrink-0"
+                              style={{ backgroundColor: fence.color || '#3b82f6' }}
+                            />
+                            <span className="font-black text-[#1F2328] truncate">
+                              {isAr ? fence.nameAr : fence.nameEn}
+                            </span>
+                          </div>
+                          <span className="text-[10px] font-mono font-bold text-[#6B7280] shrink-0">
+                            {fence.areaKm2} {isAr ? 'كم²' : 'km²'}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-[#E5E7EB] font-bold text-[#1F2328]">
+                            {purposeLabel}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full border font-black ${
+                              fence.enforcement === 'strict_block'
+                                ? 'bg-red-50 text-red-700 border-red-200'
+                                : 'bg-amber-50 text-amber-800 border-amber-200'
+                            }`}
+                          >
+                            {enforcementLabel}
+                          </span>
+                        </div>
+
+                        <div className="pt-1 flex justify-end">
+                          <button
+                            type="button"
+                            data-testid={`portal-zone-show-map-${fence.id}`}
+                            onClick={() =>
+                              setMapModalConfig({ mode: 'fences_overview', fenceId: fence.id })
+                            }
+                            className="px-3 py-1.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-emerald-50 hover:border-emerald-300 text-[11px] font-black text-[#0B5D32] inline-flex items-center gap-1 cursor-pointer"
+                          >
+                            <MapIcon className="w-3.5 h-3.5" />
+                            <span>{t.partnerPortalShowOnMapBtn}</span>
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
         )}
@@ -1764,6 +2202,57 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* Lazy-Loaded Geofence & Job Map Modal */}
+      {mapModalConfig && (
+        <div
+          data-testid="portal-map-modal"
+          className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-3 sm:p-5"
+        >
+          <div className="bg-white rounded-3xl border border-[#E5E7EB] max-w-3xl w-full p-4 sm:p-5 space-y-3 shadow-xl">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 min-w-0">
+                <MapIcon className="w-5 h-5 text-[#00A046] shrink-0" />
+                <h3 className="text-sm sm:text-base font-black text-[#1F2328] truncate">
+                  {mapModalConfig.mode === 'single_job'
+                    ? `${isAr ? 'خريطة المهمة' : 'Job Map'} • ${mapModalConfig.job.id}`
+                    : t.partnerPortalMyWorkZonesTitle}
+                </h3>
+              </div>
+              <button
+                type="button"
+                data-testid="portal-map-modal-close"
+                onClick={() => setMapModalConfig(null)}
+                className="p-1.5 rounded-xl border border-[#E5E7EB] text-gray-500 hover:text-gray-800 cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <Suspense
+              fallback={
+                <div className="w-full h-72 bg-[#F8FAFC] rounded-2xl border border-[#E5E7EB] flex items-center justify-center text-xs font-bold text-[#6B7280] gap-2">
+                  <RefreshCw className="w-4 h-4 animate-spin text-[#00A046]" />
+                  <span>{isAr ? 'جاري تحميل الخريطة...' : 'Loading map...'}</span>
+                </div>
+              }
+            >
+              <LazyPortalFencesMap
+                mode={mapModalConfig.mode}
+                language={language}
+                currency={currency}
+                fences={myFences}
+                focusedJob={mapModalConfig.mode === 'single_job' ? mapModalConfig.job : null}
+                selectedFenceId={
+                  mapModalConfig.mode === 'fences_overview' ? mapModalConfig.fenceId : null
+                }
+                driverCoords={driverCoords}
+                onRequestMyLocation={requestBrowserGeolocation}
+                buildExternalMapsUrl={buildMapsUrl as any}
+              />
+            </Suspense>
           </div>
         </div>
       )}

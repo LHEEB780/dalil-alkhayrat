@@ -453,6 +453,27 @@ export interface TranslationDictionary {
   adminDispatchOverrideToggle: string;
   adminDispatchFenceOverriddenBadge: string;
   partnerPortalNoJobsInRegion: string;
+  // Phase G3b Partner Portal Geofencing
+  partnerPortalShowMapBtn: string;
+  partnerPortalListViewBtn: string;
+  partnerPortalMapViewBtn: string;
+  partnerPortalShowOnMapBtn: string;
+  partnerPortalViewJobBtn: string;
+  partnerPortalMyLocationBtn: string;
+  partnerPortalMyWorkZonesTitle: string;
+  partnerPortalNoWorkZones: string;
+  partnerPortalInsideZonePrefix: string;
+  partnerPortalOutsideZonePrefix: string;
+  partnerPortalOutsideZoneDefault: string;
+  partnerPortalLocationMissingBadge: string;
+  partnerPortalGeoConsentTitle: string;
+  partnerPortalGeoConsentDesc: string;
+  partnerPortalGeoAllowBtn: string;
+  partnerPortalGeoLaterBtn: string;
+  partnerPortalMapMissingKeyTitle: string;
+  partnerPortalMapMissingKeyDesc: string;
+  partnerPortalMapLoadErrorTitle: string;
+  partnerPortalMapLoadErrorDesc: string;
 }
 
 export const translations: Record<Language, TranslationDictionary> = {
@@ -907,7 +928,27 @@ export const translations: Record<Language, TranslationDictionary> = {
     adminDispatchFilterOverridden: 'بتجاوز سياج',
     adminDispatchOverrideToggle: 'تجاوز السياج الجغرافي إدارياً (يتطلب سبباً)',
     adminDispatchFenceOverriddenBadge: 'تجاوز سياج إداري',
-    partnerPortalNoJobsInRegion: 'لا توجد مهام ضمن منطقتك حالياً'
+    partnerPortalNoJobsInRegion: 'لا توجد مهام ضمن منطقتك حالياً',
+    partnerPortalShowMapBtn: 'عرض الخريطة',
+    partnerPortalListViewBtn: 'قائمة',
+    partnerPortalMapViewBtn: 'خريطة',
+    partnerPortalShowOnMapBtn: 'عرض على الخريطة',
+    partnerPortalViewJobBtn: 'عرض المهمة',
+    partnerPortalMyLocationBtn: 'موقعي',
+    partnerPortalMyWorkZonesTitle: 'مناطق عملي',
+    partnerPortalNoWorkZones: 'لم تُسند لك مناطق بعد',
+    partnerPortalInsideZonePrefix: 'داخل منطقتك:',
+    partnerPortalOutsideZonePrefix: 'خارج منطقتك —',
+    partnerPortalOutsideZoneDefault: 'خارج نطاق مناطق عملك',
+    partnerPortalLocationMissingBadge: 'الموقع غير محدد',
+    partnerPortalGeoConsentTitle: 'تحديد موقعك الحالي (اختياري ومحلي فقط)',
+    partnerPortalGeoConsentDesc: 'يُستخدم موقعك محلياً داخل المتصفح فقط لإظهار إن كنت داخل أو خارج منطقتك، ولا يُرسل إلى الخادم أو يُحفظ أبداً.',
+    partnerPortalGeoAllowBtn: 'السماح',
+    partnerPortalGeoLaterBtn: 'لاحقاً',
+    partnerPortalMapMissingKeyTitle: 'الخريطة التفاعلية غير متوفرة حالياً',
+    partnerPortalMapMissingKeyDesc: 'مفتاح خرائط Google غير مهيأ — تستمر القوائم وشارات المناطق وروابط المسار الخارجية بالعمل بشكل كامل.',
+    partnerPortalMapLoadErrorTitle: 'تعذر تحميل خريطة Google التفاعلية',
+    partnerPortalMapLoadErrorDesc: 'يمكنك متابعة استعراض المهام وشارات المناطق أو فتح المسار عبر خرائط Google الخارجية.'
   },
   en: {
     // Brand & General
@@ -1360,7 +1401,27 @@ export const translations: Record<Language, TranslationDictionary> = {
     adminDispatchFilterOverridden: 'Fence Overridden',
     adminDispatchOverrideToggle: 'Admin Geofence Override (requires reason)',
     adminDispatchFenceOverriddenBadge: 'Fence Override',
-    partnerPortalNoJobsInRegion: 'No jobs available within your region right now'
+    partnerPortalNoJobsInRegion: 'No jobs available within your region right now',
+    partnerPortalShowMapBtn: 'Show Map',
+    partnerPortalListViewBtn: 'List',
+    partnerPortalMapViewBtn: 'Map',
+    partnerPortalShowOnMapBtn: 'Show on Map',
+    partnerPortalViewJobBtn: 'View Job',
+    partnerPortalMyLocationBtn: 'My Location',
+    partnerPortalMyWorkZonesTitle: 'My Work Zones',
+    partnerPortalNoWorkZones: 'No zones assigned to you yet',
+    partnerPortalInsideZonePrefix: 'Inside your zone:',
+    partnerPortalOutsideZonePrefix: 'Outside your zone —',
+    partnerPortalOutsideZoneDefault: 'Outside your assigned zones',
+    partnerPortalLocationMissingBadge: 'Location not specified',
+    partnerPortalGeoConsentTitle: 'Current Location (Optional & Local Only)',
+    partnerPortalGeoConsentDesc: 'Used strictly locally in your browser to show whether you are inside or outside your zones. Never sent to or saved on the server.',
+    partnerPortalGeoAllowBtn: 'Allow',
+    partnerPortalGeoLaterBtn: 'Later',
+    partnerPortalMapMissingKeyTitle: 'Interactive Map Unavailable',
+    partnerPortalMapMissingKeyDesc: 'Google Maps API key is not configured — job lists, zone badges, and external route links continue working normally.',
+    partnerPortalMapLoadErrorTitle: 'Unable to Load Google Maps',
+    partnerPortalMapLoadErrorDesc: 'You can continue viewing jobs, zone badges, and opening external Google Maps routes.'
   }
 };
 
