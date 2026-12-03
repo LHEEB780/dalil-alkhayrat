@@ -918,8 +918,8 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
   const formatEnforcementLabel = (enf: GeoFenceEnforcement) =>
     enf === 'strict_block'
       ? isAr
-        ? 'منع صارم (G3)'
-        : 'Strict Block (G3)'
+        ? 'منع صارم'
+        : 'Strict Block'
       : isAr
       ? 'تنبيه فقط'
       : 'Warning Only';
@@ -934,7 +934,7 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
               <Compass className="w-5 h-5" />
             </span>
             <span>
-              {isAr ? 'إدارة السياقات الجغرافية ومناطق التغطية (G1+G2)' : 'Geofencing & Zoning (G1+G2)'}
+              {isAr ? 'إدارة السياجات الجغرافية ومناطق التغطية' : 'Geofencing & Zoning'}
             </span>
           </h1>
           <p className="text-xs sm:text-sm text-[#6B7280] mt-1">
@@ -990,8 +990,8 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
             <ShieldCheck className="w-4 h-4 text-[#00A046]" />
             <span>
               {isAr
-                ? 'سياسة المهام خارج نطاق جميع السياجات (G3)'
-                : 'Policy for Jobs Outside All Active Geofences (G3)'}
+                ? 'سياسة المهام خارج نطاق جميع السياجات'
+                : 'Policy for Jobs Outside All Active Geofences'}
             </span>
           </div>
           <p className="text-[11px] text-[#6B7280]">
@@ -1357,7 +1357,7 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
                         className="w-full px-2.5 py-2 rounded-xl border border-[#D1D5DB] bg-white font-bold"
                       >
                         <option value="warning_only">{isAr ? 'تنبيه فقط' : 'Warning Only'}</option>
-                        <option value="strict_block">{isAr ? 'منع صارم (G3)' : 'Strict Block (G3)'}</option>
+                        <option value="strict_block">{isAr ? 'منع صارم' : 'Strict Block'}</option>
                       </select>
                     </div>
                   </div>
@@ -1737,7 +1737,7 @@ export const GeofenceMapView: React.FC<GeofenceMapViewProps> = ({ language }) =>
             {/* Legend & G3 Rules Documentation */}
             <div className="bg-white p-5 rounded-2xl shadow-2xs border border-[#E5E7EB] space-y-3">
               <h3 className="text-sm font-extrabold text-[#221F1F]">
-                {isAr ? 'دليل الأغراض وقواعد التوزيع (G3)' : 'Fence Purposes & G3 Rules'}
+                {isAr ? 'دليل الأغراض وقواعد التوزيع' : 'Fence Purposes & Dispatch Rules'}
               </h3>
               <div className="space-y-2.5 text-[11px] text-[#4A4747] leading-relaxed">
                 <div className="flex items-start gap-2">

@@ -38,6 +38,7 @@ import {
 } from '../types/index.ts';
 import { translations } from '../utils/translations.ts';
 import { formatCurrency } from '../utils/format.ts';
+import { DEMO_DELIVERY_PORTAL_ACCOUNTS } from '../data/demoAccounts.ts';
 import { GeoFence, pointInFence } from '../../shared/geofence.ts';
 import { VEHICLE_CLASS_LABELS } from '../../shared/deliveryRules.ts';
 import type { PortalFenceItem, PortalJobFenceInfo } from '../components/delivery/PortalFencesMap.tsx';
@@ -161,29 +162,25 @@ interface PortalEarningsData {
   }>;
 }
 
-const FAILURE_REASONS: Array<{
-  code: DeliveryJobFailureReasonCode;
-  ar: string;
-  en: string;
-}> = [
-  { code: 'store_closed', ar: 'المتجر مغلق حالياً', en: 'Store closed' },
-  { code: 'customer_refused', ar: 'رفض التاجر استلام الطلبية', en: 'Store refused delivery' },
-  { code: 'address_not_found', ar: 'تعذر العثور على العنوان', en: 'Address not found' },
-  { code: 'vehicle_issue', ar: 'عطل طارئ في المركبة', en: 'Vehicle breakdown' },
-  { code: 'other', ar: 'سبب آخر', en: 'Other reason' }
+const FAILURE_REASON_CODES: DeliveryJobFailureReasonCode[] = [
+  'store_closed',
+  'customer_refused',
+  'address_not_found',
+  'vehicle_issue',
+  'other'
 ];
 
-const JOB_STATUS_LABELS: Record<DeliveryJobStatus, { ar: string; en: string; color: string }> = {
-  open: { ar: 'متاحة للقبول', en: 'Open', color: 'bg-sky-50 text-sky-800 border-sky-200' },
-  assigned: { ar: 'مسندة من الإدارة', en: 'Assigned', color: 'bg-indigo-50 text-indigo-800 border-indigo-200' },
-  accepted: { ar: 'مقبولة - توجه للمستودع', en: 'Accepted', color: 'bg-blue-50 text-blue-800 border-blue-200' },
-  at_pickup: { ar: 'في مستودع المورد', en: 'At Warehouse', color: 'bg-amber-50 text-amber-800 border-amber-200' },
-  picked_up: { ar: 'تم استلام الشحنة', en: 'Picked Up', color: 'bg-purple-50 text-purple-800 border-purple-200' },
-  in_transit: { ar: 'قيد التوصيل للمتجر', en: 'In Transit', color: 'bg-[#EFF7F1] text-[#0B5D32] border-[#B7DFC4]' },
-  at_dropoff: { ar: 'عند موقع المتجر', en: 'At Store', color: 'bg-teal-50 text-teal-800 border-teal-200' },
-  delivered: { ar: 'مكتملة التسليم', en: 'Delivered', color: 'bg-[#EBF4EE] text-[#0B5D32] border-[#B7DFC4]' },
-  failed: { ar: 'تعذر التوصيل', en: 'Failed', color: 'bg-red-50 text-red-700 border-red-200' },
-  cancelled: { ar: 'ملغاة', en: 'Cancelled', color: 'bg-[#F4F4EA] text-[#5F7164] border-[#DCE5DC]' }
+const JOB_STATUS_COLORS: Record<DeliveryJobStatus, string> = {
+  open: 'bg-sky-50 text-sky-800 border-sky-200',
+  assigned: 'bg-indigo-50 text-indigo-800 border-indigo-200',
+  accepted: 'bg-blue-50 text-blue-800 border-blue-200',
+  at_pickup: 'bg-amber-50 text-amber-800 border-amber-200',
+  picked_up: 'bg-purple-50 text-purple-800 border-purple-200',
+  in_transit: 'bg-[#EFF7F1] text-[#0B5D32] border-[#B7DFC4]',
+  at_dropoff: 'bg-teal-50 text-teal-800 border-teal-200',
+  delivered: 'bg-[#EBF4EE] text-[#0B5D32] border-[#B7DFC4]',
+  failed: 'bg-red-50 text-red-700 border-red-200',
+  cancelled: 'bg-[#F4F4EA] text-[#5F7164] border-[#DCE5DC]'
 };
 
 const ACTIVE_JOB_STATUSES: DeliveryJobStatus[] = [
@@ -205,10 +202,51 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
   const t = translations[language];
   const BackArrow = isAr ? ArrowRight : ArrowLeft;
 
+  const getFailureReasonLabel = (code: DeliveryJobFailureReasonCode): string => {
+    switch (code) {
+      case 'store_closed':
+        return t.partnerPortalFailReasonStoreClosed;
+      case 'customer_refused':
+        return t.partnerPortalFailReasonCustomerRefused;
+      case 'address_not_found':
+        return t.partnerPortalFailReasonAddressNotFound;
+      case 'vehicle_issue':
+        return t.partnerPortalFailReasonVehicleIssue;
+      case 'other':
+      default:
+        return t.partnerPortalFailReasonOther;
+    }
+  };
+
+  const getJobStatusLabel = (status: DeliveryJobStatus): string => {
+    switch (status) {
+      case 'open':
+        return t.partnerPortalJobStatusOpen;
+      case 'assigned':
+        return t.partnerPortalJobStatusAssigned;
+      case 'accepted':
+        return t.partnerPortalJobStatusAccepted;
+      case 'at_pickup':
+        return t.partnerPortalJobStatusAtPickup;
+      case 'picked_up':
+        return t.partnerPortalJobStatusPickedUp;
+      case 'in_transit':
+        return t.partnerPortalJobStatusInTransit;
+      case 'at_dropoff':
+        return t.partnerPortalJobStatusAtDropoff;
+      case 'delivered':
+        return t.partnerPortalJobStatusDelivered;
+      case 'failed':
+        return t.partnerPortalJobStatusFailed;
+      case 'cancelled':
+        return t.partnerPortalJobStatusCancelled;
+    }
+  };
+
   // Authentication strictly held in React memory (never persisted to localStorage)
   const [sessionToken, setSessionToken] = useState<string | null>(null);
-  const [phoneInput, setPhoneInput] = useState('+964 780 100 2001');
-  const [codeInput, setCodeInput] = useState('DP-100101');
+  const [phoneInput, setPhoneInput] = useState(DEMO_DELIVERY_PORTAL_ACCOUNTS[0]?.phone || '');
+  const [codeInput, setCodeInput] = useState(DEMO_DELIVERY_PORTAL_ACCOUNTS[0]?.code || '');
   const [loginLoading, setLoginLoading] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
 
@@ -277,11 +315,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
     dismissGeoPrompt();
     setGeoErrorMsg(null);
     if (typeof navigator === 'undefined' || !navigator.geolocation) {
-      setGeoErrorMsg(
-        isAr
-          ? 'المتصفح لا يدعم تحديد الموقع — تستمر المهام والشارات بشكل طبيعي.'
-          : 'Geolocation is unsupported — jobs and badges continue normally.'
-      );
+      setGeoErrorMsg(t.partnerPortalGeoUnsupported);
       return;
     }
     setGeoBusy(true);
@@ -295,15 +329,11 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
       },
       () => {
         setGeoBusy(false);
-        setGeoErrorMsg(
-          isAr
-            ? 'تعذر الحصول على الموقع أو تم رفض الإذن — تستمر القوائم والشارات بشكل طبيعي.'
-            : 'Location permission denied or unavailable — lists and badges work normally.'
-        );
+        setGeoErrorMsg(t.partnerPortalGeoDenied);
       },
       { enableHighAccuracy: false, timeout: 8000, maximumAge: 60000 }
     );
-  }, [dismissGeoPrompt, isAr]);
+  }, [dismissGeoPrompt, t.partnerPortalGeoUnsupported, t.partnerPortalGeoDenied]);
 
   const showToast = useCallback((type: 'success' | 'error', text: string) => {
     setToast({ type, text });
@@ -327,11 +357,11 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success) {
-        throw new Error(json?.message || (isAr ? 'تعذر تنفيذ الطلب' : 'Request failed'));
+        throw new Error(json?.message || t.partnerPortalReqFailed);
       }
       return json;
     },
-    [sessionToken, isAr]
+    [sessionToken, t.partnerPortalReqFailed]
   );
 
   const loadAllPortalData = useCallback(async () => {
@@ -361,11 +391,11 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
         );
       }
     } catch (err: any) {
-      showToast('error', err?.message || (isAr ? 'تعذر تحديث بيانات البوابة' : 'Failed to refresh'));
+      showToast('error', err?.message || t.partnerPortalRefreshFailed);
     } finally {
       setLoadingData(false);
     }
-  }, [sessionToken, selectedDriverId, portalFetch, showToast, isAr]);
+  }, [sessionToken, selectedDriverId, portalFetch, showToast, t.partnerPortalRefreshFailed]);
 
   useEffect(() => {
     if (sessionToken) {
@@ -384,9 +414,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
       });
       const json = await res.json().catch(() => null);
       if (!res.ok || !json?.success || !json?.data?.sessionToken) {
-        setLoginError(
-          json?.message || (isAr ? 'بيانات الدخول غير صحيحة أو الحساب غير مفعل' : 'Invalid login credentials')
-        );
+        setLoginError(json?.message || t.partnerPortalInvalidCreds);
         return;
       }
       setSessionToken(json.data.sessionToken);
@@ -397,7 +425,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
       }
       setActiveTab('available');
     } catch {
-      setLoginError(isAr ? 'تعذر الاتصال بالخادم' : 'Unable to reach server');
+      setLoginError(t.partnerPortalServerUnreachable);
     } finally {
       setLoginLoading(false);
     }
@@ -421,7 +449,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
       showToast('success', res.message);
       await loadAllPortalData();
     } catch (err: any) {
-      showToast('error', err?.message || 'Error');
+      showToast('error', err?.message || t.error);
     } finally {
       setActionBusyId(null);
     }
@@ -448,12 +476,12 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
           vehicleId: chosenVehicleId
         })
       });
-      showToast('success', res.message || (isAr ? 'تم قبول المهمة' : 'Job accepted'));
+      showToast('success', res.message || t.partnerPortalJobAccepted);
       await loadAllPortalData();
       setActiveTab('mine');
       setMineFilter('active');
     } catch (err: any) {
-      showToast('error', err?.message || (isAr ? 'تعذر قبول المهمة' : 'Failed to accept job'));
+      showToast('error', err?.message || t.partnerPortalJobAcceptFailed);
     } finally {
       setActionBusyId(null);
     }
@@ -476,7 +504,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
       }
       await loadAllPortalData();
     } catch (err: any) {
-      showToast('error', err?.message || 'Error');
+      showToast('error', err?.message || t.error);
     } finally {
       setActionBusyId(null);
     }
@@ -486,10 +514,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
     e.preventDefault();
     if (!failingJob) return;
     if (failNote.trim().length < 3) {
-      showToast(
-        'error',
-        isAr ? 'يرجى كتابة ملاحظة توضيحية (3 أحرف على الأقل)' : 'Please enter a short note (min 3 chars)'
-      );
+      showToast('error', t.partnerPortalFailNoteShortErr);
       return;
     }
     setActionBusyId(failingJob.id);
@@ -522,20 +547,19 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
   };
 
   const tempLabel = (temp: 'ambient' | 'chilled' | 'frozen') => {
-    if (temp === 'chilled') return isAr ? 'مبرد' : 'Chilled';
-    if (temp === 'frozen') return isAr ? 'مجمد' : 'Frozen';
-    return isAr ? 'جاف / اعتيادي' : 'Ambient';
+    if (temp === 'chilled') return t.partnerPortalTempChilled;
+    if (temp === 'frozen') return t.partnerPortalTempFrozen;
+    return t.partnerPortalTempAmbient;
   };
 
   const formatAccountStatus = (status?: string) => {
     if (!status) return '';
-    if (!isAr) return status;
     const map: Record<string, string> = {
-      active: 'نشط ومعتمد',
-      pending: 'قيد المراجعة',
-      suspended: 'موقوف',
-      rejected: 'مرفوض',
-      archived: 'مؤرشف'
+      active: t.partnerPortalAccStatusActive,
+      pending: t.partnerPortalAccStatusPending,
+      suspended: t.partnerPortalAccStatusSuspended,
+      rejected: t.partnerPortalAccStatusRejected,
+      archived: t.partnerPortalAccStatusArchived
     };
     return map[status] || status;
   };
@@ -670,7 +694,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             <form onSubmit={handleLoginForm} className="space-y-4">
               <div>
                 <label className="block text-xs font-bold text-[#4B6352] mb-1.5">
-                  {isAr ? 'رقم الهاتف المسجل' : 'Registered Phone Number'}
+                  {t.partnerRegStatusPhoneLabel}
                 </label>
                 <div className="relative">
                   <input
@@ -678,7 +702,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                     required
                     value={phoneInput}
                     onChange={(e) => setPhoneInput(e.target.value)}
-                    placeholder="+964 780 100 2001"
+                    placeholder={DEMO_DELIVERY_PORTAL_ACCOUNTS[0]?.phone || ''}
                     data-testid="partner-portal-phone-input"
                     className="w-full bg-[#F4F4EA] border border-[#DCE5DC] rounded-xl px-3.5 py-3 pr-9 text-sm font-mono text-[#142018] focus:bg-white focus:border-[#0B5D32] focus:outline-hidden"
                   />
@@ -688,9 +712,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
               <div>
                 <label className="block text-xs font-bold text-[#4B6352] mb-1.5">
-                  {isAr
-                    ? 'رمز تسجيل الشريك أو رخصة سائق المنصة'
-                    : 'Partner Registration Code / Driver License'}
+                  {t.partnerPortalCodeLabel}
                 </label>
                 <div className="relative">
                   <input
@@ -698,7 +720,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                     required
                     value={codeInput}
                     onChange={(e) => setCodeInput(e.target.value)}
-                    placeholder="DP-100101"
+                    placeholder={DEMO_DELIVERY_PORTAL_ACCOUNTS[0]?.code || ''}
                     data-testid="partner-portal-code-input"
                     className="w-full bg-[#F4F4EA] border border-[#DCE5DC] rounded-xl px-3.5 py-3 pr-9 text-sm font-mono uppercase text-[#142018] focus:bg-white focus:border-[#0B5D32] focus:outline-hidden"
                   />
@@ -714,13 +736,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               >
                 <LogIn className="w-4 h-4 text-[#FFE600]" />
                 <span>
-                  {loginLoading
-                    ? isAr
-                      ? 'جارٍ تسجيل الدخول...'
-                      : 'Signing in...'
-                    : isAr
-                    ? 'دخول لبوابة التوصيل'
-                    : 'Sign In to Portal'}
+                  {loginLoading ? t.partnerPortalSigningIn : t.partnerPortalSignInBtn}
                 </span>
               </button>
             </form>
@@ -728,51 +744,16 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             {/* Quick demo helper accounts (Grouped Store-drawer list motif) */}
             <div className="pt-4 border-t border-[#EFF3EE] space-y-2.5">
               <div className="text-[11px] font-black text-[#5F7164]">
-                {isAr ? 'حسابات تجريبية جاهزة للدخول الفوري:' : 'Quick Demo Accounts:'}
+                {t.partnerPortalDemoAccountsTitle}
               </div>
               <div className="bg-white border border-[#DCE5DC] rounded-2xl divide-y divide-[#EFF3EE] overflow-hidden">
-                {[
-                  {
-                    nameAr: 'شركة الفرات اللوجستية',
-                    nameEn: 'Al-Furat Logistics Co.',
-                    roleBadgeAr: 'شركة نقل • النجف الأشرف',
-                    roleBadgeEn: 'Fleet Company • Najaf',
-                    badgeCls: 'bg-[#0B5D32] text-[#FFE600]',
-                    iconBgCls: 'bg-[#0B5D32] text-[#FFE600]',
-                    rowCls: 'bg-[#EFF7F1] hover:bg-[#EBF4EE]',
-                    icon: Building2,
-                    phone: '+964 780 100 2001',
-                    code: 'DP-100101',
-                    testId: 'demo-partner-furat'
-                  },
-                  {
-                    nameAr: 'حيدر عبد الله الخفاجي',
-                    nameEn: 'Haider Al-Khafaji',
-                    roleBadgeAr: 'ناقل فردي • كربلاء المقدسة',
-                    roleBadgeEn: 'Individual Partner • Karbala',
-                    badgeCls: 'bg-[#EBF4EE] text-[#0B5D32] border border-[#B7DFC4]',
-                    iconBgCls: 'bg-[#EBF4EE] border border-[#DCE5DC] text-[#0B5D32]',
-                    rowCls: 'bg-white hover:bg-[#F4F4EA]',
-                    icon: UserCircle2,
-                    phone: '+964 781 200 3002',
-                    code: 'DP-100102',
-                    testId: 'demo-partner-haider'
-                  },
-                  {
-                    nameAr: 'عباس فاضل الموسوي',
-                    nameEn: 'Abbas Al-Mousawi',
-                    roleBadgeAr: 'سائق أسطول المنصة (مبرد) • النجف',
-                    roleBadgeEn: 'Platform Fleet (Refrigerated) • Najaf',
-                    badgeCls: 'bg-amber-50 text-amber-900 border border-amber-200',
-                    iconBgCls: 'bg-amber-50 border border-amber-200 text-amber-800',
-                    rowCls: 'bg-white hover:bg-[#F4F4EA]',
-                    icon: Snowflake,
-                    phone: '+964 780 911 0001',
-                    code: 'PLT-NJF-1101',
-                    testId: 'demo-platform-driver'
-                  }
-                ].map((demo) => {
-                  const DemoIcon = demo.icon;
+                {DEMO_DELIVERY_PORTAL_ACCOUNTS.map((demo) => {
+                  const DemoIcon =
+                    demo.kind === 'company'
+                      ? Building2
+                      : demo.kind === 'individual'
+                      ? UserCircle2
+                      : Snowflake;
                   return (
                     <button
                       key={demo.code}
@@ -824,7 +805,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
         </div>
 
         <footer className="text-center text-[11px] font-bold text-[#5F7164] pt-4">
-          {isAr ? 'شبكة توصيل دليل الخيرات العراق' : 'Dalil Al-Khairat Iraq Delivery Network'}
+          {t.partnerPortalFooterBrand}
         </footer>
       </div>
     );
@@ -840,7 +821,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
   const accountTitle =
     meData.mode === 'partner'
       ? meData.partner?.name
-      : meData.driver?.name || (isAr ? 'سائق المنصة' : 'Platform Driver');
+      : meData.driver?.name || t.partnerPortalFallbackDriverTitle;
 
   return (
     <div
@@ -873,16 +854,10 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                   }`}
                 >
                   {meData.mode === 'platform_driver'
-                    ? isAr
-                      ? 'سائق أسطول المنصة'
-                      : 'Platform Driver'
+                    ? t.partnerPortalRolePlatformDriver
                     : meData.partner?.type === 'company'
-                    ? isAr
-                      ? 'شركة توصيل'
-                      : 'Fleet Company'
-                    : isAr
-                    ? 'ناقل فردي'
-                    : 'Individual Partner'}
+                    ? t.partnerPortalRoleFleetCompany
+                    : t.partnerPortalRoleIndividualPartner}
                 </span>
                 <span
                   dir="ltr"
@@ -928,7 +903,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               type="button"
               onClick={loadAllPortalData}
               disabled={loadingData}
-              title={isAr ? 'تحديث' : 'Refresh'}
+              title={t.partnerPortalRefreshTitle}
               className="p-2 rounded-full border border-[#DCE5DC] bg-white hover:border-[#0B5D32] text-[#142018] cursor-pointer min-h-[34px] min-w-[34px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center"
             >
               <RefreshCw className={`w-4 h-4 ${loadingData ? 'animate-spin text-[#0B5D32]' : ''}`} />
@@ -1024,7 +999,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             {meData.drivers.length > 1 && (
               <div className="flex items-center gap-2 text-xs">
                 <span className="text-[#5F7164] font-bold">
-                  {isAr ? 'السائق النشط:' : 'Active Driver:'}
+                  {t.partnerPortalActiveDriverLabel}
                 </span>
                 <select
                   value={selectedDriverId}
@@ -1033,7 +1008,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 >
                   {meData.drivers.map((d) => (
                     <option key={d.id} value={d.id}>
-                      {d.name} ({d.availability === 'offline' ? (isAr ? 'متوقف' : 'Off') : isAr ? 'متاح' : 'On'})
+                      {d.name} ({d.availability === 'offline' ? t.partnerPortalDriverOffShort : t.partnerPortalDriverOnShort})
                     </option>
                   ))}
                 </select>
@@ -1069,7 +1044,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
         {meData.drivers.length > 1 && (
           <div className="md:hidden bg-white rounded-2xl border border-[#DCE5DC] p-3 flex items-center justify-between gap-2">
             <span className="text-xs font-bold text-[#5F7164]">
-              {isAr ? 'تحديد السائق:' : 'Driver:'}
+              {t.partnerPortalMobileDriverLabel}
             </span>
             <select
               value={selectedDriverId}
@@ -1146,7 +1121,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                   : t.partnerPortalOutsideZoneDefault}
               </span>
               <span className="text-[10px] opacity-75">
-                ({isAr ? 'محلي على جهازك' : 'Local device only'})
+                ({t.partnerPortalLocalOnlyBadge})
               </span>
             </div>
             <button
@@ -1155,7 +1130,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               disabled={geoBusy}
               className="text-[11px] font-black underline cursor-pointer"
             >
-              {isAr ? 'تحديث موقعي' : 'Refresh'}
+              {t.partnerPortalRefreshLocationBtn}
             </button>
           </div>
         )}
@@ -1185,7 +1160,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                   {t.partnerPortalTabAvailable} ({availableJobs.length})
                 </h2>
                 <span className="text-[11px] text-[#5F7164] font-bold">
-                  {isAr ? 'مفلترة حسب مناطق التغطية' : 'Filtered by coverage zones'}
+                  {t.partnerPortalFilteredByZones}
                 </span>
               </div>
 
@@ -1225,7 +1200,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 fallback={
                   <div className="w-full h-72 bg-white rounded-2xl border border-[#DCE5DC] flex items-center justify-center text-xs font-bold text-[#5F7164] gap-2">
                     <RefreshCw className="w-4 h-4 animate-spin text-[#0B5D32]" />
-                    <span>{isAr ? 'جاري تحميل الخريطة...' : 'Loading map...'}</span>
+                    <span>{t.partnerPortalLoadingMap}</span>
                   </div>
                 }
               >
@@ -1248,9 +1223,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                   {t.partnerPortalNoJobsInRegion}
                 </p>
                 <p className="text-xs text-[#5F7164]">
-                  {isAr
-                    ? 'تأكد من تفعيل حالة التوفر وستظهر هنا الطلبات المتاحة في نطاق سياجاتك الجغرافية فور اعتمادها.'
-                    : 'Keep your availability online to receive newly approved jobs within your geofence coverage.'}
+                  {t.partnerPortalNoJobsHint}
                 </p>
               </div>
             ) : (
@@ -1299,18 +1272,18 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
                               <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                                 <span className="text-[#5F7164] font-bold">
-                                  {isAr ? 'الطلب:' : 'Order:'}
+                                  {t.partnerPortalOrderLabel}
                                 </span>
                                 <span dir="ltr" className="font-mono font-bold text-[#142018] whitespace-nowrap">
                                   {job.subOrderId}
                                 </span>
                                 {job.paymentMethod === 'cod' ? (
                                   <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
-                                    {isAr ? 'تحصيل كاش COD' : 'COD'}
+                                    {t.partnerPortalCodBadge}
                                   </span>
                                 ) : (
                                   <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
-                                    {isAr ? 'طلب آجل (بدون تحصيل)' : 'Credit (No Cash)'}
+                                    {t.partnerPortalCreditNoCashBadge}
                                   </span>
                                 )}
                               </div>
@@ -1318,7 +1291,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
                             <div className="shrink-0 bg-[#EFF7F1] border border-[#B7DFC4] rounded-xl px-2.5 py-1.5 text-end">
                               <div className="text-[10px] text-[#4B6352] font-bold whitespace-nowrap">
-                                {isAr ? 'عائد التوصيل' : 'Est. Payout'}
+                                {t.partnerPortalEstPayoutLabel}
                               </div>
                               <div className="text-xs sm:text-sm font-black text-[#0B5D32] tabular-nums whitespace-nowrap">
                                 {formatCurrency(job.estimatedPayoutIQD, currency, language)}
@@ -1335,7 +1308,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                             <MapPin className="w-3.5 h-3.5 text-blue-700 shrink-0 mt-0.5" />
                             <div className="min-w-0">
                               <span className="text-[#5F7164] font-bold">
-                                {isAr ? 'من المستودع: ' : 'Pickup: '}
+                                {t.partnerPortalPickupPrefix}
                               </span>
                               <span className="font-black text-[#142018]">{job.pickup.name}</span>
                               <div className="text-[11px] text-[#5F7164] mt-0.5">
@@ -1347,7 +1320,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                             <MapPin className="w-3.5 h-3.5 text-[#0B5D32] shrink-0 mt-0.5" />
                             <div className="min-w-0">
                               <span className="text-[#5F7164] font-bold">
-                                {isAr ? 'إلى المتجر: ' : 'Dropoff: '}
+                                {t.partnerPortalDropoffPrefix}
                               </span>
                               <span className="font-black text-[#142018]">{job.dropoff.name}</span>
                               <div className="text-[11px] text-[#5F7164] mt-0.5">
@@ -1362,23 +1335,23 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                           <div className="bg-[#F4F4EA] rounded-xl p-2 border border-[#DCE5DC]">
                             <div className="text-[#5F7164] flex items-center justify-center gap-1">
                               <Boxes className="w-3 h-3 shrink-0" />
-                              <span>{isAr ? 'الوحدات' : 'Units'}</span>
+                              <span>{t.partnerPortalUnitsHeader}</span>
                             </div>
                             <div className="font-black text-[#142018] mt-0.5 tabular-nums whitespace-nowrap">
-                              {job.unitsCount ?? job.totalUnits ?? 0} {isAr ? 'وحدة' : 'u'}
+                              {job.unitsCount ?? job.totalUnits ?? 0} {t.partnerPortalUnitShort}
                             </div>
                           </div>
                           <div className="bg-[#F4F4EA] rounded-xl p-2 border border-[#DCE5DC]">
                             <div className="text-[#5F7164] flex items-center justify-center gap-1">
                               <Snowflake className="w-3 h-3 shrink-0" />
-                              <span>{isAr ? 'الحفظ' : 'Temp'}</span>
+                              <span>{t.partnerPortalTempHeader}</span>
                             </div>
                             <div className="font-black text-[#142018] mt-0.5">
                               {tempLabel(job.requiredTemperature)}
                             </div>
                           </div>
                           <div className="bg-[#F4F4EA] rounded-xl p-2 border border-[#DCE5DC]">
-                            <div className="text-[#5F7164]">{isAr ? 'قيمة الطلب' : 'Order Total'}</div>
+                            <div className="text-[#5F7164]">{t.partnerPortalOrderTotalHeader}</div>
                             <div className="font-black text-[#142018] mt-0.5 tabular-nums whitespace-nowrap">
                               {formatCurrency(job.orderSubtotalIQD, currency, language)}
                             </div>
@@ -1416,7 +1389,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                             >
                               {meData.vehicles.map((v) => (
                                 <option key={v.id} value={v.id}>
-                                  {v.plateNumber} ({v.capacityUnits} {isAr ? 'وحدة' : 'u'})
+                                  {v.plateNumber} ({v.capacityUnits} {t.partnerPortalUnitShort})
                                 </option>
                               ))}
                             </select>
@@ -1427,7 +1400,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                           <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-[11px] font-bold space-y-0.5">
                             <div className="flex items-center gap-1 font-black">
                               <AlertTriangle className="w-3.5 h-3.5 text-amber-700 shrink-0" />
-                              <span>{isAr ? 'تنبيه سياج جغرافي:' : 'Geofence Warning:'}</span>
+                              <span>{t.partnerPortalGeofenceWarningTitle}</span>
                             </div>
                             {((isAr ? job.warningsAr : job.warningsEn) || job.warnings || []).map((w, i) => (
                               <div key={i}>• {w}</div>
@@ -1452,7 +1425,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                           className="min-h-[44px] px-3 rounded-xl border border-[#DCE5DC] bg-[#F4F4EA] hover:bg-[#EFF7F1] hover:border-[#0B5D32] text-xs font-bold text-[#142018] flex items-center justify-center gap-1.5"
                         >
                           <Navigation className="w-4 h-4 text-[#0B5D32]" />
-                          <span>{isAr ? 'الخريطة' : 'Map'}</span>
+                          <span>{t.partnerPortalMapShortBtn}</span>
                         </a>
                         <button
                           type="button"
@@ -1464,9 +1437,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                           <CheckCircle2 className="w-4 h-4" />
                           <span>
                             {actionBusyId === job.id
-                              ? isAr
-                                ? 'جارٍ القبول...'
-                                : 'Accepting...'
+                              ? t.partnerPortalAcceptingBtn
                               : t.partnerPortalAcceptBtn}
                           </span>
                         </button>
@@ -1494,7 +1465,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                     mineFilter === 'active' ? 'bg-[#0B5D32] text-white' : 'text-[#4B6352]'
                   }`}
                 >
-                  {isAr ? `النشطة (${activeJobs.length})` : `Active (${activeJobs.length})`}
+                  {t.partnerPortalActiveFilterTab(activeJobs.length)}
                 </button>
                 <button
                   type="button"
@@ -1503,7 +1474,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                     mineFilter === 'history' ? 'bg-[#0B5D32] text-white' : 'text-[#4B6352]'
                   }`}
                 >
-                  {isAr ? `السجل (${historyJobs.length})` : `History (${historyJobs.length})`}
+                  {t.partnerPortalHistoryFilterTab(historyJobs.length)}
                 </button>
               </div>
             </div>
@@ -1513,18 +1484,15 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 <Truck className="w-10 h-10 text-[#B7DFC4] mx-auto" />
                 <p className="text-sm font-black text-[#142018]">
                   {mineFilter === 'active'
-                    ? isAr
-                      ? 'لا توجد مهام نشطة حالياً'
-                      : 'No active jobs currently assigned'
-                    : isAr
-                    ? 'لا توجد مهام مكتملة أو فاشلة في السجل'
-                    : 'No completed or failed jobs in history'}
+                    ? t.partnerPortalNoActiveJobs
+                    : t.partnerPortalNoHistoryJobs}
                 </p>
               </div>
             ) : (
               <div className="space-y-3.5">
                 {displayedMineJobs.map((job) => {
-                  const statusMeta = JOB_STATUS_LABELS[job.status] || JOB_STATUS_LABELS.accepted;
+                  const statusColor = JOB_STATUS_COLORS[job.status] || JOB_STATUS_COLORS.accepted;
+                  const statusLabel = getJobStatusLabel(job.status);
                   const pinValue = pinInputs[job.id] || '';
                   const isActive = ACTIVE_JOB_STATUSES.includes(job.status);
                   const isExpanded = !!expandedJobIds[job.id];
@@ -1541,9 +1509,9 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                           <div className="min-w-0 space-y-1.5">
                             <div className="flex items-center gap-1.5 flex-wrap">
                               <span
-                                className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border whitespace-nowrap ${statusMeta.color}`}
+                                className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border whitespace-nowrap ${statusColor}`}
                               >
-                                {isAr ? statusMeta.ar : statusMeta.en}
+                                {statusLabel}
                               </span>
                               <span
                                 dir="ltr"
@@ -1555,16 +1523,14 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
                             <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
                               <span className="text-[#5F7164] font-bold">
-                                {isAr ? 'رقم الطلب:' : 'Order:'}
+                                {t.partnerPortalOrderNumberLabel}
                               </span>
                               <span dir="ltr" className="font-mono font-bold text-[#142018] whitespace-nowrap">
                                 {job.subOrderId}
                               </span>
                               {job.paymentMethod === 'cod' && (
                                 <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
-                                  {isAr
-                                    ? `تحصيل كاش: ${formatCurrency(job.orderSubtotalIQD, currency, language)}`
-                                    : `Collect COD: ${formatCurrency(job.orderSubtotalIQD, currency, language)}`}
+                                  {t.partnerPortalCollectCodLabel(formatCurrency(job.orderSubtotalIQD, currency, language))}
                                 </span>
                               )}
                             </div>
@@ -1572,7 +1538,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
                           <div className="shrink-0 bg-[#EFF7F1] border border-[#B7DFC4] rounded-xl px-2.5 py-1.5 text-end">
                             <div className="text-[10px] text-[#4B6352] font-bold whitespace-nowrap">
-                              {isAr ? 'العائد' : 'Payout'}
+                              {t.partnerPortalPayoutLabel}
                             </div>
                             <div className="text-xs sm:text-sm font-black text-[#0B5D32] tabular-nums whitespace-nowrap">
                               {formatCurrency(job.estimatedPayoutIQD, currency, language)}
@@ -1608,7 +1574,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                         <div className="bg-[#F4F4EA] rounded-xl border border-[#DCE5DC] p-3 flex items-start justify-between gap-2">
                           <div>
                             <div className="text-[10px] font-black text-blue-700 uppercase">
-                              {isAr ? '1. نقطة الاستلام (المورد)' : '1. Pickup Warehouse'}
+                              {t.partnerPortalStep1Pickup}
                             </div>
                             <div className="font-black text-[#142018] mt-0.5">{job.pickup.name}</div>
                             <div className="text-[11px] text-[#5F7164]">
@@ -1629,7 +1595,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                         <div className="bg-[#F4F4EA] rounded-xl border border-[#DCE5DC] p-3 flex items-start justify-between gap-2">
                           <div>
                             <div className="text-[10px] font-black text-[#0B5D32] uppercase">
-                              {isAr ? '2. نقطة التسليم (المتجر)' : '2. Dropoff Store'}
+                              {t.partnerPortalStep2Dropoff}
                             </div>
                             <div className="font-black text-[#142018] mt-0.5">{job.dropoff.name}</div>
                             <div className="text-[11px] text-[#5F7164]">
@@ -1654,10 +1620,8 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                           <div className="font-black flex items-center gap-1.5">
                             <XCircle className="w-4 h-4 shrink-0" />
                             <span>
-                              {isAr ? 'سبب تعذر التوصيل:' : 'Failure Reason:'}{' '}
-                              {FAILURE_REASONS.find((r) => r.code === job.failure?.reasonCode)?.[
-                                isAr ? 'ar' : 'en'
-                              ] || job.failure.reasonCode}
+                              {t.partnerPortalFailureReasonPrefix}{' '}
+                              {getFailureReasonLabel(job.failure.reasonCode)}
                             </span>
                           </div>
                           <p className="text-[11px]">{job.failure.note}</p>
@@ -1676,18 +1640,14 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                               className="w-full min-h-[46px] rounded-xl bg-[#0B5D32] hover:bg-[#084726] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition"
                             >
                               <MapPin className="w-4 h-4" />
-                              <span>
-                                {isAr ? 'وصلت لمستودع المورد' : 'Arrived at Supplier Warehouse'}
-                              </span>
+                              <span>{t.partnerPortalArrivedPickupBtn}</span>
                             </button>
                           )}
 
                           {job.status === 'at_pickup' && (
                             <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 space-y-2.5">
                               <div className="text-xs font-black text-amber-900">
-                                {isAr
-                                  ? 'أدخل رمز الاستلام من أمين المستودع (4 أرقام)'
-                                  : 'Enter 4-digit Warehouse Pickup PIN'}
+                                {t.partnerPortalEnterPickupPinPrompt}
                               </div>
                               <div className="flex flex-col sm:flex-row gap-2">
                                 <input
@@ -1730,9 +1690,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                               className="w-full min-h-[46px] rounded-xl bg-[#0B5D32] hover:bg-[#084726] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
                             >
                               <Truck className="w-4 h-4" />
-                              <span>
-                                {isAr ? 'بدء رحلة التوصيل إلى المتجر' : 'Start Delivery Trip'}
-                              </span>
+                              <span>{t.partnerPortalStartTripBtn}</span>
                             </button>
                           )}
 
@@ -1745,18 +1703,14 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                               className="w-full min-h-[46px] rounded-xl bg-[#0B5D32] hover:bg-[#084726] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
                             >
                               <MapPin className="w-4 h-4" />
-                              <span>
-                                {isAr ? 'وصلت لموقع المتجر' : 'Arrived at Store Location'}
-                              </span>
+                              <span>{t.partnerPortalArrivedDropoffBtn}</span>
                             </button>
                           )}
 
                           {job.status === 'at_dropoff' && (
                             <div className="bg-[#EFF7F1] border border-[#B7DFC4] rounded-xl p-3 space-y-2.5">
                               <div className="text-xs font-black text-[#0B5D32]">
-                                {isAr
-                                  ? 'أدخل رمز استلام التاجر (4 أرقام) لإتمام التسليم'
-                                  : 'Enter 4-digit Store Delivery PIN to Complete'}
+                                {t.partnerPortalEnterDeliveryPinPrompt}
                               </div>
                               <div className="flex flex-col sm:flex-row gap-2">
                                 <input
@@ -1845,9 +1799,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                             <ChevronDown className="w-3.5 h-3.5" />
                           )}
                           <span>
-                            {isAr
-                              ? `تفاصيل الأصناف (${job.itemsSummary?.length || 0}) وسجل الحالات`
-                              : `Items (${job.itemsSummary?.length || 0}) & Timeline`}
+                            {t.partnerPortalItemsTimelineToggle(job.itemsSummary?.length || 0)}
                           </span>
                         </button>
 
@@ -1855,7 +1807,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                           <div className="mt-2.5 pt-2.5 border-t border-dashed border-[#DCE5DC] grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                             <div className="space-y-1.5">
                               <div className="font-black text-[#142018]">
-                                {isAr ? 'محتويات الشحنة:' : 'Shipment Contents:'}
+                                {t.partnerPortalShipmentContentsTitle}
                               </div>
                               {(job.itemsSummary || []).map((item, idx) => (
                                 <div
@@ -1874,7 +1826,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
                             <div className="space-y-1.5">
                               <div className="font-black text-[#142018]">
-                                {isAr ? 'التسلسل الزمني:' : 'Timeline:'}
+                                {t.partnerPortalTimelineTitle}
                               </div>
                               {job.history.map((h, idx) => (
                                 <div key={idx} className="text-[11px] text-[#5F7164] flex items-start gap-1.5">
@@ -1910,7 +1862,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                   {/* Featured Dark Green Store-style Earnings Card */}
                   <div className="rounded-2xl bg-[#0B5D32] text-white p-3.5 shadow-xs">
                     <div className="text-[11px] font-bold text-[#A7F3D0]">
-                      {isAr ? 'إجمالي الأرباح المقدرة' : 'Total Est. Earnings'}
+                      {t.partnerPortalTotalEstEarnings}
                     </div>
                     <div className="text-base sm:text-lg font-black text-[#FFE600] mt-1 tabular-nums">
                       {formatCurrency(earnings.totalEstimatedPayoutIQD, currency, language)}
@@ -1919,7 +1871,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
                   <div className="bg-white rounded-2xl border border-[#DCE5DC] p-3.5 shadow-2xs">
                     <div className="text-[11px] font-bold text-[#5F7164]">
-                      {isAr ? 'أرباح اليوم' : "Today's Payout"}
+                      {t.partnerPortalTodayPayout}
                     </div>
                     <div className="text-base sm:text-lg font-black text-[#142018] mt-1 tabular-nums">
                       {formatCurrency(earnings.todayPayoutIQD, currency, language)}
@@ -1928,7 +1880,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
                   <div className="bg-white rounded-2xl border border-[#DCE5DC] p-3.5 shadow-2xs">
                     <div className="text-[11px] font-bold text-[#5F7164]">
-                      {isAr ? 'المهام المكتملة' : 'Delivered Jobs'}
+                      {t.partnerPortalDeliveredJobsCount}
                     </div>
                     <div className="text-base sm:text-lg font-black text-[#142018] mt-1 tabular-nums">
                       {earnings.totalDeliveredCount}
@@ -1937,7 +1889,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
                   <div className="bg-white rounded-2xl border border-[#DCE5DC] p-3.5 shadow-2xs">
                     <div className="text-[11px] font-bold text-[#5F7164]">
-                      {isAr ? 'عهدة الكاش (COD)' : 'COD Cash Custody'}
+                      {t.partnerPortalCodCashCustody}
                     </div>
                     <div className="text-base sm:text-lg font-black text-amber-700 mt-1 tabular-nums">
                       {formatCurrency(earnings.cashOnHandIQD, currency, language)}
@@ -1948,22 +1900,19 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 <div className="bg-white rounded-2xl border border-[#DCE5DC] p-4 space-y-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
                     <h3 className="text-xs sm:text-sm font-black text-[#142018]">
-                      {isAr ? 'المهام المسلمة مؤخراً' : 'Recently Completed Deliveries'}
+                      {t.partnerPortalRecentDeliveriesTitle}
                     </h3>
                     <span className="text-[11px] font-bold text-[#5F7164]">
-                      {isAr
-                        ? `عمولة المنصة: ${earnings.commissionPercent}% • COD للشركاء: ${
-                            earnings.codAllowedForPartners ? 'مفعل' : 'غير مفعل'
-                          }`
-                        : `Platform Fee: ${earnings.commissionPercent}% • Partner COD: ${
-                            earnings.codAllowedForPartners ? 'Enabled' : 'Disabled'
-                          }`}
+                      {t.partnerPortalFeeAndCodSummary(
+                        earnings.commissionPercent,
+                        earnings.codAllowedForPartners
+                      )}
                     </span>
                   </div>
 
                   {earnings.recentJobs.length === 0 ? (
                     <div className="text-xs text-[#5F7164] py-4 text-center">
-                      {isAr ? 'لا توجد مهام مكتملة بعد' : 'No completed deliveries yet'}
+                      {t.partnerPortalNoCompletedDeliveries}
                     </div>
                   ) : (
                     <div className="divide-y divide-[#EFF3EE]">
@@ -1984,7 +1933,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                               {formatCurrency(rj.estimatedPayoutIQD, currency, language)}
                             </div>
                             <div className="text-[10px] text-[#5F7164]">
-                              {rj.paymentMethod === 'cod' ? 'COD' : isAr ? 'آجل' : 'Credit'}
+                              {rj.paymentMethod === 'cod' ? 'COD' : t.partnerPortalCreditShortLabel}
                             </div>
                           </div>
                         </div>
@@ -2044,7 +1993,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             {/* Drivers Roster */}
             <div className="bg-white rounded-2xl border border-[#DCE5DC] p-4 space-y-2.5">
               <h3 className="text-xs sm:text-sm font-black text-[#142018]">
-                {isAr ? `السائقون المرتبطون (${meData.drivers.length})` : `Drivers (${meData.drivers.length})`}
+                {t.partnerPortalDriversCountTitle(meData.drivers.length)}
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {meData.drivers.map((d) => (
@@ -2080,7 +2029,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             {/* Vehicles Roster */}
             <div className="bg-white rounded-2xl border border-[#DCE5DC] p-4 space-y-2.5">
               <h3 className="text-xs sm:text-sm font-black text-[#142018]">
-                {isAr ? `المركبات (${(meData.vehicles || []).length})` : `Vehicles (${(meData.vehicles || []).length})`}
+                {t.partnerPortalVehiclesCountTitle((meData.vehicles || []).length)}
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {(meData.vehicles || []).map((v) => (
@@ -2097,7 +2046,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                       </span>
                     </div>
                     <div className="text-[11px] text-[#5F7164]">
-                      {v.makeModel || v.brandModel || '—'} • {v.capacityUnits} {isAr ? 'وحدة' : 'units'} •{' '}
+                      {v.makeModel || v.brandModel || '—'} • {v.capacityUnits} {t.partnerPortalUnitsWord} •{' '}
                       {(v.temperatureSupport || v.supportedTemperatures || [])
                         .map((tp: 'ambient' | 'chilled' | 'frozen') => tempLabel(tp))
                         .join('، ') || '—'}
@@ -2149,28 +2098,16 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                   {myFences.map((fence) => {
                     const purposeLabel =
                       fence.purpose === 'supplier_exclusive'
-                        ? isAr
-                          ? 'توزيع حصري للمورد'
-                          : 'Supplier Exclusive'
+                        ? t.partnerPortalPurposeSupplierExclusive
                         : fence.purpose === 'restricted'
-                        ? isAr
-                          ? 'منطقة مقيدة'
-                          : 'Restricted'
+                        ? t.partnerPortalPurposeRestricted
                         : fence.purpose === 'governorate'
-                        ? isAr
-                          ? 'نطاق محافظة'
-                          : 'Governorate'
-                        : isAr
-                        ? 'نطاق توصيل'
-                        : 'Delivery Zone';
+                        ? t.partnerPortalPurposeGovernorate
+                        : t.partnerPortalPurposeDeliveryZone;
                     const enforcementLabel =
                       fence.enforcement === 'strict_block'
-                        ? isAr
-                          ? 'إلزامي صارم'
-                          : 'Strict'
-                        : isAr
-                        ? 'تنبيه فقط'
-                        : 'Warning Only';
+                        ? t.partnerPortalEnforcementStrict
+                        : t.partnerPortalEnforcementWarning;
 
                     return (
                       <div
@@ -2189,7 +2126,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                             </span>
                           </div>
                           <span className="text-[10px] font-mono font-bold text-[#5F7164] shrink-0">
-                            {fence.areaKm2} {isAr ? 'كم²' : 'km²'}
+                            {fence.areaKm2} {t.partnerPortalKm2Unit}
                           </span>
                         </div>
 
@@ -2236,24 +2173,24 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
         {[
           {
             id: 'available' as PortalTab,
-            label: isAr ? 'المتاحة' : 'Open',
+            label: t.partnerPortalNavOpenShort,
             count: availableJobs.length,
             icon: Package
           },
           {
             id: 'mine' as PortalTab,
-            label: isAr ? 'مهامي' : 'Mine',
+            label: t.partnerPortalNavMineShort,
             count: activeJobs.length,
             icon: Truck
           },
           {
             id: 'earnings' as PortalTab,
-            label: isAr ? 'المستحقات' : 'Pay',
+            label: t.partnerPortalNavEarningsShort,
             icon: Wallet
           },
           {
             id: 'account' as PortalTab,
-            label: isAr ? 'حسابي' : 'Account',
+            label: t.partnerPortalNavAccountShort,
             icon: UserCircle2
           }
         ].map((tab) => {
@@ -2303,7 +2240,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             <form onSubmit={handleConfirmFail} className="space-y-3 text-xs">
               <div>
                 <label className="block font-bold text-[#142018] mb-1">
-                  {isAr ? 'سبب تعذر التسليم:' : 'Failure Reason:'}
+                  {t.partnerPortalFailReasonFieldLabel}
                 </label>
                 <select
                   value={failReasonCode}
@@ -2311,9 +2248,9 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                   data-testid="portal-fail-reason-select"
                   className="w-full bg-white border border-[#DCE5DC] rounded-xl p-2.5 font-bold text-[#142018]"
                 >
-                  {FAILURE_REASONS.map((r) => (
-                    <option key={r.code} value={r.code}>
-                      {isAr ? r.ar : r.en}
+                  {FAILURE_REASON_CODES.map((code) => (
+                    <option key={code} value={code}>
+                      {getFailureReasonLabel(code)}
                     </option>
                   ))}
                 </select>
@@ -2321,18 +2258,14 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
               <div>
                 <label className="block font-bold text-[#142018] mb-1">
-                  {isAr ? 'ملاحظات السائق (إلزامية):' : 'Driver Note (required):'}
+                  {t.partnerPortalFailNoteFieldLabel}
                 </label>
                 <textarea
                   rows={3}
                   required
                   value={failNote}
                   onChange={(e) => setFailNote(e.target.value)}
-                  placeholder={
-                    isAr
-                      ? 'مثال: المحل مغلق ولم يتم الرد على الهاتف...'
-                      : 'e.g. Store closed, no answer on phone...'
-                  }
+                  placeholder={t.partnerPortalFailNotePlaceholder}
                   data-testid="portal-fail-note-input"
                   className="w-full bg-white border border-[#DCE5DC] rounded-xl p-2.5 text-[#142018] focus:border-[#0B5D32] focus:outline-hidden"
                 />
@@ -2344,7 +2277,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                   onClick={() => setFailingJob(null)}
                   className="px-4 py-2.5 rounded-xl bg-white border border-[#DCE5DC] font-bold text-[#4B6352] cursor-pointer"
                 >
-                  {isAr ? 'إلغاء' : 'Cancel'}
+                  {t.cancel}
                 </button>
                 <button
                   type="submit"
@@ -2352,7 +2285,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                   data-testid="portal-fail-submit-btn"
                   className="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-black cursor-pointer"
                 >
-                  {isAr ? 'تأكيد تسجيل الفشل' : 'Submit Failure Report'}
+                  {t.partnerPortalSubmitFailureBtn}
                 </button>
               </div>
             </form>
@@ -2373,7 +2306,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 </div>
                 <h3 className="text-sm sm:text-base font-black text-[#142018] truncate">
                   {mapModalConfig.mode === 'single_job'
-                    ? `${isAr ? 'خريطة المهمة' : 'Job Map'} • ${mapModalConfig.job.id}`
+                    ? `${t.partnerPortalJobMapTitle} • ${mapModalConfig.job.id}`
                     : t.partnerPortalMyWorkZonesTitle}
                 </h3>
               </div>
@@ -2391,7 +2324,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               fallback={
                 <div className="w-full h-72 bg-white rounded-2xl border border-[#DCE5DC] flex items-center justify-center text-xs font-bold text-[#5F7164] gap-2">
                   <RefreshCw className="w-4 h-4 animate-spin text-[#0B5D32]" />
-                  <span>{isAr ? 'جاري تحميل الخريطة...' : 'Loading map...'}</span>
+                  <span>{t.partnerPortalLoadingMap}</span>
                 </div>
               }
             >

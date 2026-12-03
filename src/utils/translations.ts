@@ -399,7 +399,7 @@ export interface TranslationDictionary {
   adminLogDriversTab: string;
   adminLogRequestsTab: string;
   adminLogEmpty: string;
-  // Platform Delivery Network (Phase D1)
+  // Platform Delivery Network
   adminDelTitle: string;
   adminDelSubtitle: string;
   adminDelTabOverview: string;
@@ -415,7 +415,7 @@ export interface TranslationDictionary {
   partnerRegTabApply: string;
   partnerRegTabStatus: string;
   partnerRegBackBtn: string;
-  // Dispatch Board & Delivery Partner Portal (Phase D2)
+  // Dispatch Board & Delivery Partner Portal
   adminDispatchTitle: string;
   adminDispatchSubtitle: string;
   adminDispatchTabAll: string;
@@ -449,14 +449,14 @@ export interface TranslationDictionary {
   partnerPortalFailBtn: string;
   partnerPortalMapsBtn: string;
   partnerPortalLogoutBtn: string;
-  // Phase G3 Geofence Dispatch
+  // Geofence Dispatch
   adminDispatchFilterOutsideCoverage: string;
   adminDispatchFilterBlocked: string;
   adminDispatchFilterOverridden: string;
   adminDispatchOverrideToggle: string;
   adminDispatchFenceOverriddenBadge: string;
   partnerPortalNoJobsInRegion: string;
-  // Phase G3b Partner Portal Geofencing
+  // Partner Portal Geofencing
   partnerPortalShowMapBtn: string;
   partnerPortalListViewBtn: string;
   partnerPortalMapViewBtn: string;
@@ -477,6 +477,253 @@ export interface TranslationDictionary {
   partnerPortalMapMissingKeyDesc: string;
   partnerPortalMapLoadErrorTitle: string;
   partnerPortalMapLoadErrorDesc: string;
+  // CartDrawer Extended
+  cartDrawerTitle: string;
+  cartDrawerItemsSummary: (itemsCount: number, suppliersCount: number) => string;
+  cartEmptySubtext: string;
+  cartBrowseProductsBtn: string;
+  cartSmartSplitTitle: string;
+  cartSmartSplitPrefix: string;
+  cartSmartSplitCount: (count: number) => string;
+  cartSmartSplitSuffix: string;
+  cartEmptyCheckoutErr: string;
+  cartMissingCreditCheckoutErr: string;
+  cartOrderFailedStatus: (status: number) => string;
+  cartNetworkErr: string;
+  cartOrderProcessErr: string;
+  cartMissingCreditSupplierNotice: string;
+  cartCashOnDeliveryBtn: string;
+  cartRemoveSupplierItemsBtn: string;
+  cartMinOrderReached: (amount: string) => string;
+  cartCreditEligibleDays: (days: number) => string;
+  cartCashOnlySupplier: string;
+  cartSupplierItemsCount: (count: number) => string;
+  cartSelectPaymentTitle: string;
+  cartPayCreditTitle: string;
+  cartPayCreditDesc: string;
+  cartPayCodTitle: string;
+  cartPayCodDesc: string;
+  cartPayWalletTitle: string;
+  cartPayWalletDesc: string;
+  cartPayOnlineTitle: string;
+  cartPayOnlineDesc: string;
+  cartNotesLabel: string;
+  cartNotesPlaceholder: string;
+  cartTotalSplitOrders: (count: number) => string;
+  cartCheckoutDisabledCredit: string;
+  cartCheckoutFailedLabel: string;
+  cartProcessingBtn: string;
+  cartConfirmSubmitBtn: (count: number) => string;
+  // PartnerRegistrationView Extended
+  partnerRegSelectZoneErr: string;
+  partnerRegAcceptTermsErr: string;
+  partnerRegStatusPending: string;
+  partnerRegStatusActive: string;
+  partnerRegStatusRejected: string;
+  partnerRegStatusSuspended: string;
+  partnerRegStatusArchived: string;
+  partnerRegBadgeTitle: string;
+  partnerRegBadgeSubtitle: string;
+  partnerRegSubmittedTitle: string;
+  partnerRegSubmittedDesc: string;
+  partnerRegTrackingCodeLabel: string;
+  partnerRegCopyCodeTitle: string;
+  partnerRegTrackNowBtn: string;
+  partnerRegSubmitAnotherBtn: string;
+  partnerRegTypeLabel: string;
+  partnerRegTypeIndividual: string;
+  partnerRegTypeCompany: string;
+  partnerRegCompanyNameLabel: string;
+  partnerRegFullNameLabel: string;
+  partnerRegNamePlaceholder: string;
+  partnerRegPhoneLabel: string;
+  partnerRegGovernorateLabel: string;
+  partnerRegZonesLabel: string;
+  partnerRegVehiclesTitle: string;
+  partnerRegAddVehicleBtn: string;
+  partnerRegVehicleIndexLabel: (idx: number) => string;
+  partnerRegVehicleClassLabel: string;
+  partnerRegPlateLabel: string;
+  partnerRegPlatePlaceholder: string;
+  partnerRegMakeModelLabel: string;
+  partnerRegMakeModelPlaceholder: string;
+  partnerRegCapacityLabel: string;
+  partnerRegTempSupportLabel: string;
+  partnerRegTempAmbient: string;
+  partnerRegTempChilled: string;
+  partnerRegTempFrozen: string;
+  partnerRegDocsTitle: string;
+  partnerRegDocsNotice: string;
+  partnerRegDocLicense: string;
+  partnerRegDocRegistration: string;
+  partnerRegDocInsurance: string;
+  partnerRegDocInspection: string;
+  partnerRegPayoutMethodLabel: string;
+  partnerRegPayoutBank: string;
+  partnerRegPayoutCash: string;
+  partnerRegPayoutRefLabel: string;
+  partnerRegPayoutRefPlaceholder: string;
+  partnerRegLegalNotice: string;
+  partnerRegAcceptTermsText: string;
+  partnerRegSubmitBtn: string;
+  partnerRegStatusPhoneLabel: string;
+  partnerRegStatusCodeLabel: string;
+  partnerRegCheckStatusBtn: string;
+  partnerRegReasonLabel: string;
+  partnerRegSubmittedAtLabel: string;
+  // DeliveryPartnerPortalView Extended
+  partnerPortalFailReasonStoreClosed: string;
+  partnerPortalFailReasonCustomerRefused: string;
+  partnerPortalFailReasonAddressNotFound: string;
+  partnerPortalFailReasonVehicleIssue: string;
+  partnerPortalFailReasonOther: string;
+  partnerPortalJobStatusOpen: string;
+  partnerPortalJobStatusAssigned: string;
+  partnerPortalJobStatusAccepted: string;
+  partnerPortalJobStatusAtPickup: string;
+  partnerPortalJobStatusPickedUp: string;
+  partnerPortalJobStatusInTransit: string;
+  partnerPortalJobStatusAtDropoff: string;
+  partnerPortalJobStatusDelivered: string;
+  partnerPortalJobStatusFailed: string;
+  partnerPortalJobStatusCancelled: string;
+  partnerPortalGeoUnsupported: string;
+  partnerPortalGeoDenied: string;
+  partnerPortalReqFailed: string;
+  partnerPortalRefreshFailed: string;
+  partnerPortalInvalidCreds: string;
+  partnerPortalServerUnreachable: string;
+  partnerPortalJobAccepted: string;
+  partnerPortalJobAcceptFailed: string;
+  partnerPortalFailNoteShortErr: string;
+  partnerPortalTempChilled: string;
+  partnerPortalTempFrozen: string;
+  partnerPortalTempAmbient: string;
+  partnerPortalAccStatusActive: string;
+  partnerPortalAccStatusPending: string;
+  partnerPortalAccStatusSuspended: string;
+  partnerPortalAccStatusRejected: string;
+  partnerPortalAccStatusArchived: string;
+  partnerPortalCodeLabel: string;
+  partnerPortalSigningIn: string;
+  partnerPortalSignInBtn: string;
+  partnerPortalDemoAccountsTitle: string;
+  partnerPortalFooterBrand: string;
+  partnerPortalFallbackDriverTitle: string;
+  partnerPortalRolePlatformDriver: string;
+  partnerPortalRoleFleetCompany: string;
+  partnerPortalRoleIndividualPartner: string;
+  partnerPortalRefreshTitle: string;
+  partnerPortalActiveDriverLabel: string;
+  partnerPortalMobileDriverLabel: string;
+  partnerPortalDriverOffShort: string;
+  partnerPortalDriverOnShort: string;
+  partnerPortalLocalOnlyBadge: string;
+  partnerPortalRefreshLocationBtn: string;
+  partnerPortalFilteredByZones: string;
+  partnerPortalLoadingMap: string;
+  partnerPortalNoJobsHint: string;
+  partnerPortalOrderLabel: string;
+  partnerPortalCodBadge: string;
+  partnerPortalCreditNoCashBadge: string;
+  partnerPortalEstPayoutLabel: string;
+  partnerPortalPickupPrefix: string;
+  partnerPortalDropoffPrefix: string;
+  partnerPortalUnitsHeader: string;
+  partnerPortalUnitShort: string;
+  partnerPortalTempHeader: string;
+  partnerPortalOrderTotalHeader: string;
+  partnerPortalGeofenceWarningTitle: string;
+  partnerPortalMapShortBtn: string;
+  partnerPortalAcceptingBtn: string;
+  partnerPortalActiveFilterTab: (count: number) => string;
+  partnerPortalHistoryFilterTab: (count: number) => string;
+  partnerPortalNoActiveJobs: string;
+  partnerPortalNoHistoryJobs: string;
+  partnerPortalOrderNumberLabel: string;
+  partnerPortalCollectCodLabel: (amount: string) => string;
+  partnerPortalPayoutLabel: string;
+  partnerPortalStep1Pickup: string;
+  partnerPortalStep2Dropoff: string;
+  partnerPortalFailureReasonPrefix: string;
+  partnerPortalArrivedPickupBtn: string;
+  partnerPortalEnterPickupPinPrompt: string;
+  partnerPortalStartTripBtn: string;
+  partnerPortalArrivedDropoffBtn: string;
+  partnerPortalEnterDeliveryPinPrompt: string;
+  partnerPortalItemsTimelineToggle: (count: number) => string;
+  partnerPortalShipmentContentsTitle: string;
+  partnerPortalTimelineTitle: string;
+  partnerPortalTotalEstEarnings: string;
+  partnerPortalTodayPayout: string;
+  partnerPortalDeliveredJobsCount: string;
+  partnerPortalCodCashCustody: string;
+  partnerPortalRecentDeliveriesTitle: string;
+  partnerPortalFeeAndCodSummary: (commission: number, codAllowed: boolean) => string;
+  partnerPortalNoCompletedDeliveries: string;
+  partnerPortalCreditShortLabel: string;
+  partnerPortalDriversCountTitle: (count: number) => string;
+  partnerPortalVehiclesCountTitle: (count: number) => string;
+  partnerPortalUnitsWord: string;
+  partnerPortalPurposeSupplierExclusive: string;
+  partnerPortalPurposeRestricted: string;
+  partnerPortalPurposeGovernorate: string;
+  partnerPortalPurposeDeliveryZone: string;
+  partnerPortalEnforcementStrict: string;
+  partnerPortalEnforcementWarning: string;
+  partnerPortalKm2Unit: string;
+  partnerPortalNavOpenShort: string;
+  partnerPortalNavMineShort: string;
+  partnerPortalNavEarningsShort: string;
+  partnerPortalNavAccountShort: string;
+  partnerPortalFailReasonFieldLabel: string;
+  partnerPortalFailNoteFieldLabel: string;
+  partnerPortalFailNotePlaceholder: string;
+  partnerPortalSubmitFailureBtn: string;
+  partnerPortalJobMapTitle: string;
+  // AdminConsoleView Extended
+  adminRoleSuperAdminLabel: string;
+  adminOrderStatusPending: string;
+  adminOrderStatusApproved: string;
+  adminOrderStatusAssigned: string;
+  adminOrderStatusOutForDelivery: string;
+  adminOrderStatusDelivered: string;
+  adminOrderStatusCancelled: string;
+  adminOrderStatusDisputed: string;
+  adminRange7dCompact: string;
+  adminRange30dCompact: string;
+  adminRange90dCompact: string;
+  adminKpiSubOrders: string;
+  adminCompletionPrefix: string;
+  adminLiveSnapshot: string;
+  adminActiveExposure: string;
+  adminOver30Days: string;
+  adminPendingReviewShort: string;
+  adminLowStockSub: string;
+  adminBelow60Pct: (count: number) => string;
+  adminTooltipDatePrefix: string;
+  adminSeverityHigh: string;
+  adminSeverityMedium: string;
+  adminOrdersWord: string;
+  adminColSupplier: string;
+  adminColOrders: string;
+  adminColGmv: string;
+  adminUnitsWord: string;
+  adminColProduct: string;
+  adminColRevenue: string;
+  adminColActor: string;
+  adminColEntity: string;
+  adminColSummaryReason: string;
+  adminDiffBtn: string;
+  adminAuditPageSummary: (page: number, totalPages: number, total: number) => string;
+  adminRolesMatrixTitle: string;
+  adminSearchGroupSuppliers: string;
+  adminSearchGroupStores: string;
+  adminSearchGroupDrivers: string;
+  adminSearchGroupProducts: string;
+  adminSearchGroupOrders: string;
+  adminNavGroupLabels: Record<string, string>;
+  adminNavItems: Record<string, { label: string; desc: string }>;
 }
 
 export const translations: Record<Language, TranslationDictionary> = {
@@ -754,7 +1001,7 @@ export const translations: Record<Language, TranslationDictionary> = {
     adminNoDataInRange: 'لا توجد طلبات مسجلة في هذا النطاق الزمني',
     adminComingSoonBadge: 'قريباً',
     adminEditingComingSoon: 'التعديل قريباً',
-    adminComingSoonNote: 'هذا القسم ضمن خارطة مراحل بناء مركز العمليات (المراحل 2–7)، وتتوفر حالياً بياناته في اللوحة الرئيسية والبحث الشامل.',
+    adminComingSoonNote: 'هذا القسم قيد التطوير ضمن مركز العمليات، وتتوفر حالياً بياناته في اللوحة الرئيسية والبحث الشامل.',
     adminBackToOverview: 'العودة إلى لوحة المؤشرات',
     adminAuditTitle: 'سجل التدقيق والعمليات الحساسة',
     adminAuditSubtitle: 'توثيق غير قابل للتعديل لجميع الإجراءات الإدارية والسبب والبيانات قبل وبعد التنفيذ',
@@ -768,7 +1015,7 @@ export const translations: Record<Language, TranslationDictionary> = {
     adminAuditBeforeAfter: 'تفاصيل التغيير (قبل / بعد)',
     adminAuditReasonLabel: 'السبب الموثّق:',
     adminRolesTitle: 'الأدوار ومصفوفة الصلاحيات',
-    adminRolesSubtitle: 'عرض هيكلي للأدوار الوظيفية وصلاحياتها (قراءة فقط في المرحلة 1)',
+    adminRolesSubtitle: 'عرض هيكلي للأدوار الوظيفية وصلاحياتها (للقراءة فقط)',
     adminRoleActiveLabel: 'نشط حالياً',
     adminRoleTemplateLabel: 'قالب غير مفعّل',
     adminPermissionsCount: (count) => `${count} صلاحية`,
@@ -954,7 +1201,374 @@ export const translations: Record<Language, TranslationDictionary> = {
     partnerPortalMapMissingKeyTitle: 'الخريطة التفاعلية غير متوفرة حالياً',
     partnerPortalMapMissingKeyDesc: 'مفتاح خرائط Google غير مهيأ — تستمر القوائم وشارات المناطق وروابط المسار الخارجية بالعمل بشكل كامل.',
     partnerPortalMapLoadErrorTitle: 'تعذر تحميل خريطة Google التفاعلية',
-    partnerPortalMapLoadErrorDesc: 'يمكنك متابعة استعراض المهام وشارات المناطق أو فتح المسار عبر خرائط Google الخارجية.'
+    partnerPortalMapLoadErrorDesc: 'يمكنك متابعة استعراض المهام وشارات المناطق أو فتح المسار عبر خرائط Google الخارجية.',
+    // CartDrawer Extended
+    cartDrawerTitle: 'سلة الشراء (تقسيم تلقائي للموردين)',
+    cartDrawerItemsSummary: (itemsCount, suppliersCount) => `${itemsCount} أصناف من ${suppliersCount} موردين`,
+    cartEmptySubtext: 'تصفح الكتالوج الموحد وقارن عروض الموردين لإضافة بضائع الجملة لمتجرك',
+    cartBrowseProductsBtn: 'تصفح المنتجات',
+    cartSmartSplitTitle: 'نظام التقسيم الذكي للموردين:',
+    cartSmartSplitPrefix: 'تم تقسيم سلتك إلى ',
+    cartSmartSplitCount: (count) => `${count} طلبيات فرعية`,
+    cartSmartSplitSuffix: ' مستقلة. سيصل كل طلب بسيارة التوزيع الخاصة بالمورد مع وصل تسليم وحساب ائتماني منفصل.',
+    cartEmptyCheckoutErr: 'السلة فارغة حالياً، يرجى إضافة منتجات أولاً',
+    cartMissingCreditCheckoutErr: 'لا يوجد حساب ائتماني لديك مع أحد الموردين في السلة. اختر الدفع عند الاستلام أو أزل منتجات المورد.',
+    cartOrderFailedStatus: (status) => `فشل إرسال الطلبية (رمز ${status})`,
+    cartNetworkErr: 'انقطع الاتصال بالشبكة، يرجى التحقق من الإنترنت والمحاولة مرة أخرى',
+    cartOrderProcessErr: 'حدث خطأ أثناء معالجة الطلب، يرجى المحاولة مرة أخرى',
+    cartMissingCreditSupplierNotice: 'لا يوجد حساب ائتماني لديك مع هذا المورد. اختر الدفع عند الاستلام أو اطلب فتح حساب',
+    cartCashOnDeliveryBtn: 'الدفع عند الاستلام',
+    cartRemoveSupplierItemsBtn: 'إزالة منتجات هذا المورد',
+    cartMinOrderReached: (amount) => `تم الوصول إلى الحد الأدنى للطلب (${amount})`,
+    cartCreditEligibleDays: (days) => `مؤهل للدفع الآجل (حتى ${days} يوم)`,
+    cartCashOnlySupplier: 'هذا المورد يقبل الدفع النقدي فقط',
+    cartSupplierItemsCount: (count) => `${count} أصناف`,
+    cartSelectPaymentTitle: 'اختر طريقة السداد:',
+    cartPayCreditTitle: 'آجل (ائتمان الموردين)',
+    cartPayCreditDesc: 'سداد حسب فترة التوريد 30-45 يوم',
+    cartPayCodTitle: 'نقداً عند الاستلام',
+    cartPayCodDesc: 'تسليم الكاش لسائق الفان',
+    cartPayWalletTitle: 'محفظة المتجر',
+    cartPayWalletDesc: 'رصيد متاح: 1,850,000 د.ع',
+    cartPayOnlineTitle: 'دفع إلكتروني',
+    cartPayOnlineDesc: 'زين كاش / فاست باي / كي كارد',
+    cartNotesLabel: 'ملاحظات التوصيل والتوقيت المفضل:',
+    cartNotesPlaceholder: 'مثال: يرجى التوصيل قبل صلاة الظهر أو الاتصال بالهاتف...',
+    cartTotalSplitOrders: (count) => `إجمالي الطلبيات المقسمة (${count} موردين):`,
+    cartCheckoutDisabledCredit: 'تم تعطيل إتمام الطلب: يوجد مورد في السلة لا يوجد حساب ائتماني لديك معه للدفع الآجل.',
+    cartCheckoutFailedLabel: 'تعذر إتمام الطلب:',
+    cartProcessingBtn: 'جارٍ المعالجة والتحقق من الأرصدة...',
+    cartConfirmSubmitBtn: (count) => `تأكيد وإرسال طلبيات الجملة (${count})`,
+    // PartnerRegistrationView Extended
+    partnerRegSelectZoneErr: 'يرجى اختيار منطقة توصيل واحدة على الأقل',
+    partnerRegAcceptTermsErr: 'يجب الموافقة على مسودة الشروط والأحكام للمتابعة',
+    partnerRegStatusPending: 'قيد المراجعة من إدارة المنصة',
+    partnerRegStatusActive: 'معتمد ونشط في شبكة التوصيل',
+    partnerRegStatusRejected: 'تم رفض الطلب',
+    partnerRegStatusSuspended: 'الحساب موقوف مؤقتاً',
+    partnerRegStatusArchived: 'مؤرشف',
+    partnerRegBadgeTitle: 'شبكة التوصيل',
+    partnerRegBadgeSubtitle: 'انضمام مباشر',
+    partnerRegSubmittedTitle: 'تم استلام طلب انضمامك بنجاح!',
+    partnerRegSubmittedDesc: 'احفظ رمز المتابعة أدناه للاستعلام عن حالة طلبك ومراجعة وثائقك من قبل فريق المنصة.',
+    partnerRegTrackingCodeLabel: 'رمز متابعة الطلب:',
+    partnerRegCopyCodeTitle: 'نسخ الرمز',
+    partnerRegTrackNowBtn: 'استعلم عن حالة الطلب الآن',
+    partnerRegSubmitAnotherBtn: 'تقديم طلب آخر',
+    partnerRegTypeLabel: 'نوع الشريك',
+    partnerRegTypeIndividual: 'سائق مستقل / مالك مركبة',
+    partnerRegTypeCompany: 'شركة نقل أو أسطول توصيل',
+    partnerRegCompanyNameLabel: 'اسم الشركة / المؤسسة',
+    partnerRegFullNameLabel: 'الاسم الثلاثي الكامل',
+    partnerRegNamePlaceholder: 'مثال: شركة النهرين اللوجستية',
+    partnerRegPhoneLabel: 'رقم الهاتف التشغيلي العراقي',
+    partnerRegGovernorateLabel: 'المحافظة الرئيسية للعمل',
+    partnerRegZonesLabel: 'مناطق التوصيل المغطاة (اختر واحدة أو أكثر)',
+    partnerRegVehiclesTitle: 'بيانات المركبة / المركبات',
+    partnerRegAddVehicleBtn: 'إضافة مركبة',
+    partnerRegVehicleIndexLabel: (idx) => `المركبة رقم ${idx}`,
+    partnerRegVehicleClassLabel: 'فئة المركبة',
+    partnerRegPlateLabel: 'رقم اللوحة',
+    partnerRegPlatePlaceholder: 'مثال: النجف 55120 ط',
+    partnerRegMakeModelLabel: 'النوع والموديل',
+    partnerRegMakeModelPlaceholder: 'مثال: كيا بونغو 2022',
+    partnerRegCapacityLabel: 'السعة التقديرية (وحدة)',
+    partnerRegTempSupportLabel: 'دعم درجات الحرارة',
+    partnerRegTempAmbient: 'عادي / جاف',
+    partnerRegTempChilled: 'مبرد',
+    partnerRegTempFrozen: 'مجمد',
+    partnerRegDocsTitle: 'إقرار توفر الوثائق الرسمية',
+    partnerRegDocsNotice: 'رفع صور الوثائق غير متاح حالياً — سيتواصل معك فريق المنصة للتحقق من الوثائق ومطابقتها.',
+    partnerRegDocLicense: 'لدي إجازة سوق نافذة',
+    partnerRegDocRegistration: 'لدي سنوية مركبة نافذة',
+    partnerRegDocInsurance: 'لدي تأمين مركبة ساري',
+    partnerRegDocInspection: 'اجتازت المركبة الفحص الفني',
+    partnerRegPayoutMethodLabel: 'طريقة استلام المستحقات',
+    partnerRegPayoutBank: 'حوالة مصرفية',
+    partnerRegPayoutCash: 'نقداً عند التسوية',
+    partnerRegPayoutRefLabel: 'رقم المحفظة أو الحساب (اختياري)',
+    partnerRegPayoutRefPlaceholder: 'رقم زين كاش أو IBAN',
+    partnerRegLegalNotice: 'تنبيه قانوني: الشروط والأحكام أدناه هي مسودة تحتاج مراجعة قانونية قبل الاعتماد النهائي.',
+    partnerRegAcceptTermsText: 'أوافق على مسودة الشروط والأحكام الخاصة بشبكة توصيل دليل الخيرات العراق (مسودة تحتاج مراجعة قانونية) وأقر بصحة البيانات المدخلة.',
+    partnerRegSubmitBtn: 'إرسال طلب الانضمام كشريك توصيل',
+    partnerRegStatusPhoneLabel: 'رقم الهاتف المسجل',
+    partnerRegStatusCodeLabel: 'رمز المتابعة (DP-XXXXXX)',
+    partnerRegCheckStatusBtn: 'استعلام عن الحالة',
+    partnerRegReasonLabel: 'السبب / الملاحظة:',
+    partnerRegSubmittedAtLabel: 'تاريخ التقديم:',
+    // DeliveryPartnerPortalView Extended
+    partnerPortalFailReasonStoreClosed: 'المتجر مغلق حالياً',
+    partnerPortalFailReasonCustomerRefused: 'رفض التاجر استلام الطلبية',
+    partnerPortalFailReasonAddressNotFound: 'تعذر العثور على العنوان',
+    partnerPortalFailReasonVehicleIssue: 'عطل طارئ في المركبة',
+    partnerPortalFailReasonOther: 'سبب آخر',
+    partnerPortalJobStatusOpen: 'متاحة للقبول',
+    partnerPortalJobStatusAssigned: 'مسندة من الإدارة',
+    partnerPortalJobStatusAccepted: 'مقبولة - توجه للمستودع',
+    partnerPortalJobStatusAtPickup: 'في مستودع المورد',
+    partnerPortalJobStatusPickedUp: 'تم استلام الشحنة',
+    partnerPortalJobStatusInTransit: 'قيد التوصيل للمتجر',
+    partnerPortalJobStatusAtDropoff: 'عند موقع المتجر',
+    partnerPortalJobStatusDelivered: 'مكتملة التسليم',
+    partnerPortalJobStatusFailed: 'تعذر التوصيل',
+    partnerPortalJobStatusCancelled: 'ملغاة',
+    partnerPortalGeoUnsupported: 'المتصفح لا يدعم تحديد الموقع — تستمر المهام والشارات بشكل طبيعي.',
+    partnerPortalGeoDenied: 'تعذر الحصول على الموقع أو تم رفض الإذن — تستمر القوائم والشارات بشكل طبيعي.',
+    partnerPortalReqFailed: 'تعذر تنفيذ الطلب',
+    partnerPortalRefreshFailed: 'تعذر تحديث بيانات البوابة',
+    partnerPortalInvalidCreds: 'بيانات الدخول غير صحيحة أو الحساب غير مفعل',
+    partnerPortalServerUnreachable: 'تعذر الاتصال بالخادم',
+    partnerPortalJobAccepted: 'تم قبول المهمة',
+    partnerPortalJobAcceptFailed: 'تعذر قبول المهمة',
+    partnerPortalFailNoteShortErr: 'يرجى كتابة ملاحظة توضيحية (3 أحرف على الأقل)',
+    partnerPortalTempChilled: 'مبرد',
+    partnerPortalTempFrozen: 'مجمد',
+    partnerPortalTempAmbient: 'جاف / اعتيادي',
+    partnerPortalAccStatusActive: 'نشط ومعتمد',
+    partnerPortalAccStatusPending: 'قيد المراجعة',
+    partnerPortalAccStatusSuspended: 'موقوف',
+    partnerPortalAccStatusRejected: 'مرفوض',
+    partnerPortalAccStatusArchived: 'مؤرشف',
+    partnerPortalCodeLabel: 'رمز تسجيل الشريك أو رخصة سائق المنصة',
+    partnerPortalSigningIn: 'جارٍ تسجيل الدخول...',
+    partnerPortalSignInBtn: 'دخول لبوابة التوصيل',
+    partnerPortalDemoAccountsTitle: 'حسابات تجريبية جاهزة للدخول الفوري:',
+    partnerPortalFooterBrand: 'شبكة توصيل دليل الخيرات العراق',
+    partnerPortalFallbackDriverTitle: 'سائق المنصة',
+    partnerPortalRolePlatformDriver: 'سائق أسطول المنصة',
+    partnerPortalRoleFleetCompany: 'شركة توصيل',
+    partnerPortalRoleIndividualPartner: 'ناقل فردي',
+    partnerPortalRefreshTitle: 'تحديث',
+    partnerPortalActiveDriverLabel: 'السائق النشط:',
+    partnerPortalMobileDriverLabel: 'تحديد السائق:',
+    partnerPortalDriverOffShort: 'متوقف',
+    partnerPortalDriverOnShort: 'متاح',
+    partnerPortalLocalOnlyBadge: 'محلي على جهازك',
+    partnerPortalRefreshLocationBtn: 'تحديث موقعي',
+    partnerPortalFilteredByZones: 'مفلترة حسب مناطق التغطية',
+    partnerPortalLoadingMap: 'جاري تحميل الخريطة...',
+    partnerPortalNoJobsHint: 'تأكد من تفعيل حالة التوفر وستظهر هنا الطلبات المتاحة في نطاق سياجاتك الجغرافية فور اعتمادها.',
+    partnerPortalOrderLabel: 'الطلب:',
+    partnerPortalCodBadge: 'تحصيل كاش COD',
+    partnerPortalCreditNoCashBadge: 'طلب آجل (بدون تحصيل)',
+    partnerPortalEstPayoutLabel: 'عائد التوصيل',
+    partnerPortalPickupPrefix: 'من المستودع: ',
+    partnerPortalDropoffPrefix: 'إلى المتجر: ',
+    partnerPortalUnitsHeader: 'الوحدات',
+    partnerPortalUnitShort: 'وحدة',
+    partnerPortalTempHeader: 'الحفظ',
+    partnerPortalOrderTotalHeader: 'قيمة الطلب',
+    partnerPortalGeofenceWarningTitle: 'تنبيه سياج جغرافي:',
+    partnerPortalMapShortBtn: 'الخريطة',
+    partnerPortalAcceptingBtn: 'جارٍ القبول...',
+    partnerPortalActiveFilterTab: (count) => `النشطة (${count})`,
+    partnerPortalHistoryFilterTab: (count) => `السجل (${count})`,
+    partnerPortalNoActiveJobs: 'لا توجد مهام نشطة حالياً',
+    partnerPortalNoHistoryJobs: 'لا توجد مهام مكتملة أو فاشلة في السجل',
+    partnerPortalOrderNumberLabel: 'رقم الطلب:',
+    partnerPortalCollectCodLabel: (amount) => `تحصيل كاش: ${amount}`,
+    partnerPortalPayoutLabel: 'العائد',
+    partnerPortalStep1Pickup: '1. نقطة الاستلام (المورد)',
+    partnerPortalStep2Dropoff: '2. نقطة التسليم (المتجر)',
+    partnerPortalFailureReasonPrefix: 'سبب تعذر التوصيل:',
+    partnerPortalArrivedPickupBtn: 'وصلت لمستودع المورد',
+    partnerPortalEnterPickupPinPrompt: 'أدخل رمز الاستلام من أمين المستودع (4 أرقام)',
+    partnerPortalStartTripBtn: 'بدء رحلة التوصيل إلى المتجر',
+    partnerPortalArrivedDropoffBtn: 'وصلت لموقع المتجر',
+    partnerPortalEnterDeliveryPinPrompt: 'أدخل رمز استلام التاجر (4 أرقام) لإتمام التسليم',
+    partnerPortalItemsTimelineToggle: (count) => `تفاصيل الأصناف (${count}) وسجل الحالات`,
+    partnerPortalShipmentContentsTitle: 'محتويات الشحنة:',
+    partnerPortalTimelineTitle: 'التسلسل الزمني:',
+    partnerPortalTotalEstEarnings: 'إجمالي الأرباح المقدرة',
+    partnerPortalTodayPayout: 'أرباح اليوم',
+    partnerPortalDeliveredJobsCount: 'المهام المكتملة',
+    partnerPortalCodCashCustody: 'عهدة الكاش (COD)',
+    partnerPortalRecentDeliveriesTitle: 'المهام المسلمة مؤخراً',
+    partnerPortalFeeAndCodSummary: (commission, codAllowed) =>
+      `عمولة المنصة: ${commission}% • COD للشركاء: ${codAllowed ? 'مفعل' : 'غير مفعل'}`,
+    partnerPortalNoCompletedDeliveries: 'لا توجد مهام مكتملة بعد',
+    partnerPortalCreditShortLabel: 'آجل',
+    partnerPortalDriversCountTitle: (count) => `السائقون المرتبطون (${count})`,
+    partnerPortalVehiclesCountTitle: (count) => `المركبات (${count})`,
+    partnerPortalUnitsWord: 'وحدة',
+    partnerPortalPurposeSupplierExclusive: 'توزيع حصري للمورد',
+    partnerPortalPurposeRestricted: 'منطقة مقيدة',
+    partnerPortalPurposeGovernorate: 'نطاق محافظة',
+    partnerPortalPurposeDeliveryZone: 'نطاق توصيل',
+    partnerPortalEnforcementStrict: 'إلزامي صارم',
+    partnerPortalEnforcementWarning: 'تنبيه فقط',
+    partnerPortalKm2Unit: 'كم²',
+    partnerPortalNavOpenShort: 'المتاحة',
+    partnerPortalNavMineShort: 'مهامي',
+    partnerPortalNavEarningsShort: 'المستحقات',
+    partnerPortalNavAccountShort: 'حسابي',
+    partnerPortalFailReasonFieldLabel: 'سبب تعذر التسليم:',
+    partnerPortalFailNoteFieldLabel: 'ملاحظات السائق (إلزامية):',
+    partnerPortalFailNotePlaceholder: 'مثال: المحل مغلق ولم يتم الرد على الهاتف...',
+    partnerPortalSubmitFailureBtn: 'تأكيد تسجيل الفشل',
+    partnerPortalJobMapTitle: 'خريطة المهمة',
+    // AdminConsoleView Extended
+    adminRoleSuperAdminLabel: 'المدير العام (Super Admin)',
+    adminOrderStatusPending: 'قيد الانتظار',
+    adminOrderStatusApproved: 'مقبول',
+    adminOrderStatusAssigned: 'مسند لسائق',
+    adminOrderStatusOutForDelivery: 'جاري التوصيل',
+    adminOrderStatusDelivered: 'تم التسليم',
+    adminOrderStatusCancelled: 'ملغي',
+    adminOrderStatusDisputed: 'نزاع مفتوح',
+    adminRange7dCompact: '7ي',
+    adminRange30dCompact: '30ي',
+    adminRange90dCompact: '90ي',
+    adminKpiSubOrders: 'الطلبات الفرعية (لكل مورد)',
+    adminCompletionPrefix: 'نسبة الإتمام • ',
+    adminLiveSnapshot: 'حالة حالية',
+    adminActiveExposure: 'الرصيد القائم',
+    adminOver30Days: 'تتطلب متابعة',
+    adminPendingReviewShort: 'قيد المراجعة',
+    adminLowStockSub: 'عروض ≤ 20',
+    adminBelow60Pct: (count) => `${count} أقل من 60%`,
+    adminTooltipDatePrefix: 'التاريخ:',
+    adminSeverityHigh: 'عاجل',
+    adminSeverityMedium: 'متابعة',
+    adminOrdersWord: 'طلب',
+    adminColSupplier: 'المورد',
+    adminColOrders: 'الطلبات',
+    adminColGmv: 'المبيعات',
+    adminUnitsWord: 'وحدة',
+    adminColProduct: 'المنتج',
+    adminColRevenue: 'الإيراد',
+    adminColActor: 'المنفّذ',
+    adminColEntity: 'الكيان',
+    adminColSummaryReason: 'الملخص والسبب',
+    adminDiffBtn: 'قبل/بعد',
+    adminAuditPageSummary: (page, totalPages, total) => `صفحة ${page} من ${totalPages} (${total} سجل)`,
+    adminRolesMatrixTitle: 'مصفوفة الصلاحيات المرجعية',
+    adminSearchGroupSuppliers: 'الموردون',
+    adminSearchGroupStores: 'المتاجر',
+    adminSearchGroupDrivers: 'السائقون',
+    adminSearchGroupProducts: 'المنتجات',
+    adminSearchGroupOrders: 'الطلبات',
+    adminNavGroupLabels: {
+      overview: 'نظرة عامة',
+      accounts: 'الحسابات',
+      catalog: 'الكتالوج',
+      orders: 'الطلبات واللوجستيات',
+      delivery: 'شبكة التوصيل',
+      finance: 'المالية',
+      content: 'المحتوى والتسويق',
+      geography: 'الجغرافيا',
+      settings: 'الإعدادات'
+    },
+    adminNavItems: {
+      overview: {
+        label: 'لوحة مؤشرات الأداء',
+        desc: 'المؤشرات الحية لحجم التداول والطلبات والائتمان وعناصر الانتباه'
+      },
+      suppliers: {
+        label: 'الموردون',
+        desc: 'مراجعة طلبات التوثيق، تفعيل أو إيقاف الحسابات، وإدارة قواعد الطلب للموردين.'
+      },
+      stores: {
+        label: 'المتاجر',
+        desc: 'مراقبة متاجر التجزئة، درجات الموثوقية، التجميد المؤقت، وعناوين التوصيل.'
+      },
+      drivers: {
+        label: 'السائقون',
+        desc: 'متابعة السائقين والمندوبين الميدانيين، الورديات النشطة، وحالة التفرغ.'
+      },
+      store_staff: {
+        label: 'موظفو المتاجر',
+        desc: 'عرض وإدارة حسابات الكاشير والمحاسبين المرتبطين بالمتاجر.'
+      },
+      products: {
+        label: 'المنتجات الموحدة',
+        desc: 'إدارة دليل الباركود الدولي الموحد (EAN/GTIN)، التصنيفات، وبيانات التخزين.'
+      },
+      brands: {
+        label: 'العلامات التجارية',
+        desc: 'اعتماد العلامات التجارية، الشعارات، وربط الموزعين الرسميين.'
+      },
+      offers: {
+        label: 'عروض الموردين',
+        desc: 'مراقبة الأسعار، الكميات المتوفرة، تصفيات قرب الصلاحية، وإيقاف العروض المخالفة.'
+      },
+      orders: {
+        label: 'جميع الطلبات',
+        desc: 'تتبع الطلبات الفرعية، الكشف عن الطلبات العالقة، وتجاوز الحالات عند الحاجة.'
+      },
+      disputes: {
+        label: 'النزاعات والمرتجعات',
+        desc: 'معالجة النزاعات بين المتاجر والموردين وإشعارات المرتجعات والتالف.'
+      },
+      fleet: {
+        label: 'أسطول التوصيل',
+        desc: 'متابعة خطوط السير، حمولة الفانات، ومؤشرات الالتزام بالزيارات الميدانية.'
+      },
+      dispatch_board: {
+        label: 'لوحة التوزيع',
+        desc: 'متابعة مهام التوصيل المفتوحة، تنبيهات التأخر، التوزيع على السائقين/الشركاء وإعادة فتح المهام الفاشلة.'
+      },
+      delivery_network: {
+        label: 'شبكة توصيل المنصة',
+        desc: 'شركاء التوصيل، المركبات، سائقو المنصة، بطاقة الأسعار، إعدادات الموردين ومحاكي الرسوم.'
+      },
+      credit_limits: {
+        label: 'سقوف الائتمان',
+        desc: 'مراجعة حسابات الائتمان، أعمار الديون، وتجميد أو فك تجميد الحسابات المتعثرة.'
+      },
+      credit_upgrades: {
+        label: 'طلبات رفع الحد',
+        desc: 'البت في طلبات زيادة الحدود الائتمانية للمتاجر بناءً على سجل السداد.'
+      },
+      ledger: {
+        label: 'دفتر الأستاذ',
+        desc: 'تصفح جميع القيود المالية التراكمية وسندات القبض والقيود العكسية.'
+      },
+      settlements: {
+        label: 'التسويات المالية',
+        desc: 'اعتماد تقارير إغلاق الورديات وتسويات الكاش والعمولات بين الموردين والمناديب.'
+      },
+      banners: {
+        label: 'البنرات الترويجية',
+        desc: 'تخصيص البنرات الإعلانية والحملات الموسمية في شاشات سوق الجملة.'
+      },
+      collections: {
+        label: 'المجموعات المختارة',
+        desc: 'إنشاء قوائم منتجات مميزة ورفوف عروض موسمية للقطاعات الغذائية.'
+      },
+      collective_pools: {
+        label: 'الشراء الجماعي',
+        desc: 'إطلاق وإدارة حملات التجميع الشرائي للمتاجر للحصول على خصومات المصانع.'
+      },
+      notifications: {
+        label: 'الإشعارات الجماعية',
+        desc: 'إرسال تنبيهات وإعلانات مستهدفة للمتاجر أو الموردين أو السائقين.'
+      },
+      geography: {
+        label: 'المحافظات ومناطق التوصيل',
+        desc: 'إدارة التسلسل الجغرافي (المحافظة ← القضاء ← المنطقة) ونطاقات تغطية الموردين.'
+      },
+      geofences: {
+        label: 'السياجات الجغرافية',
+        desc: 'إدارة الدوائر والمضلعات الجغرافية، الاكتشاف التلقائي، ومحاكي التغطية.'
+      },
+      platform_settings: {
+        label: 'إعدادات المنصة',
+        desc: 'تهيئة السياسات العامة، حدود الطلب الدنيا الافتراضية، وأسعار الصرف المرجعية.'
+      },
+      roles_permissions: {
+        label: 'الأدوار والصلاحيات',
+        desc: 'استعراض الأدوار الوظيفية ومصفوفة الصلاحيات الحساسة على مستوى المنصة.'
+      },
+      audit_log: {
+        label: 'سجل التدقيق',
+        desc: 'مراجعة سجل العمليات الإدارية الحساسة والتغييرات التاريخية مع التصفية.'
+      },
+      api_docs: {
+        label: 'توثيق واجهات API',
+        desc: 'مواصفات OpenAPI التفاعلية واختبار نقاط النهاية في المنصة.'
+      }
+    }
   },
   en: {
     // Brand & General
@@ -1230,7 +1844,7 @@ export const translations: Record<Language, TranslationDictionary> = {
     adminNoDataInRange: 'No orders recorded in this date range',
     adminComingSoonBadge: 'Coming Soon',
     adminEditingComingSoon: 'Editing Coming Soon',
-    adminComingSoonNote: 'This module is scheduled for Phases 2–7 of the Operations Center rollout. Live summary metrics remain accessible from Overview & Global Search.',
+    adminComingSoonNote: 'This module is scheduled for an upcoming Operations Center update. Live summary metrics remain accessible from Overview & Global Search.',
     adminBackToOverview: 'Back to Operations Overview',
     adminAuditTitle: 'Operations Audit Logs',
     adminAuditSubtitle: 'Immutable chronological record of administrative actions, reasons, and before/after snapshots',
@@ -1244,7 +1858,7 @@ export const translations: Record<Language, TranslationDictionary> = {
     adminAuditBeforeAfter: 'Change Snapshot (Before / After)',
     adminAuditReasonLabel: 'Recorded Reason:',
     adminRolesTitle: 'Admin Roles & Permissions Matrix',
-    adminRolesSubtitle: 'Read-only inspection of built-in role templates and permission groups (Phase 1)',
+    adminRolesSubtitle: 'Read-only inspection of built-in role templates and permission groups',
     adminRoleActiveLabel: 'Currently Active',
     adminRoleTemplateLabel: 'Inactive Template',
     adminPermissionsCount: (count) => `${count} permissions`,
@@ -1430,7 +2044,374 @@ export const translations: Record<Language, TranslationDictionary> = {
     partnerPortalMapMissingKeyTitle: 'Interactive Map Unavailable',
     partnerPortalMapMissingKeyDesc: 'Google Maps API key is not configured — job lists, zone badges, and external route links continue working normally.',
     partnerPortalMapLoadErrorTitle: 'Unable to Load Google Maps',
-    partnerPortalMapLoadErrorDesc: 'You can continue viewing jobs, zone badges, and opening external Google Maps routes.'
+    partnerPortalMapLoadErrorDesc: 'You can continue viewing jobs, zone badges, and opening external Google Maps routes.',
+    // CartDrawer Extended
+    cartDrawerTitle: 'Cart (Auto-Split by Supplier)',
+    cartDrawerItemsSummary: (itemsCount, suppliersCount) => `${itemsCount} items from ${suppliersCount} suppliers`,
+    cartEmptySubtext: 'Browse unified catalog and compare supplier offers to restock your store',
+    cartBrowseProductsBtn: 'Browse Products',
+    cartSmartSplitTitle: 'Smart Supplier Auto-Split:',
+    cartSmartSplitPrefix: 'Your cart is partitioned into ',
+    cartSmartSplitCount: (count) => `${count} supplier orders`,
+    cartSmartSplitSuffix: ". Each order is dispatched with supplier's van, invoice, and separate credit terms.",
+    cartEmptyCheckoutErr: 'Your cart is currently empty.',
+    cartMissingCreditCheckoutErr: 'A supplier in your cart has no credit account with your store. Choose cash on delivery or remove that supplier’s items.',
+    cartOrderFailedStatus: (status) => `Order submission failed (${status})`,
+    cartNetworkErr: 'Network disconnected, please check your connection and try again.',
+    cartOrderProcessErr: 'An error occurred while processing the order.',
+    cartMissingCreditSupplierNotice: 'You do not have a credit account with this supplier. Choose cash on delivery or request an account.',
+    cartCashOnDeliveryBtn: 'Cash on Delivery',
+    cartRemoveSupplierItemsBtn: "Remove this supplier's items",
+    cartMinOrderReached: (amount) => `Minimum order reached (${amount})`,
+    cartCreditEligibleDays: (days) => `Credit eligible (up to ${days} days)`,
+    cartCashOnlySupplier: 'This supplier accepts cash payment only',
+    cartSupplierItemsCount: (count) => `${count} items`,
+    cartSelectPaymentTitle: 'Select payment method:',
+    cartPayCreditTitle: 'Credit (Supplier Terms)',
+    cartPayCreditDesc: 'Repay per 30-45 day terms',
+    cartPayCodTitle: 'Cash on Delivery',
+    cartPayCodDesc: 'Pay cash to van driver',
+    cartPayWalletTitle: 'Store Wallet',
+    cartPayWalletDesc: 'Available: 1,850,000 IQD',
+    cartPayOnlineTitle: 'Electronic Payment',
+    cartPayOnlineDesc: 'ZainCash / FastPay / QiCard',
+    cartNotesLabel: 'Delivery notes & preferred timing:',
+    cartNotesPlaceholder: 'e.g. Please deliver before noon or call ahead...',
+    cartTotalSplitOrders: (count) => `Total Split Orders (${count} suppliers):`,
+    cartCheckoutDisabledCredit: 'Checkout disabled: at least one supplier in your cart has no credit account for credit payment.',
+    cartCheckoutFailedLabel: 'Checkout failed:',
+    cartProcessingBtn: 'Processing & Verifying Balances...',
+    cartConfirmSubmitBtn: (count) => `Confirm & Submit Wholesale Orders (${count})`,
+    // PartnerRegistrationView Extended
+    partnerRegSelectZoneErr: 'Please select at least one delivery zone',
+    partnerRegAcceptTermsErr: 'Please accept the draft terms and conditions',
+    partnerRegStatusPending: 'Pending Admin Review',
+    partnerRegStatusActive: 'Approved & Active',
+    partnerRegStatusRejected: 'Application Rejected',
+    partnerRegStatusSuspended: 'Suspended',
+    partnerRegStatusArchived: 'Archived',
+    partnerRegBadgeTitle: 'Delivery Fleet',
+    partnerRegBadgeSubtitle: 'Direct Onboarding',
+    partnerRegSubmittedTitle: 'Partner Application Submitted Successfully!',
+    partnerRegSubmittedDesc: 'Save your tracking code below to check application review progress.',
+    partnerRegTrackingCodeLabel: 'Tracking Code:',
+    partnerRegCopyCodeTitle: 'Copy Code',
+    partnerRegTrackNowBtn: 'Track Application Status Now',
+    partnerRegSubmitAnotherBtn: 'Submit Another',
+    partnerRegTypeLabel: 'Partner Type',
+    partnerRegTypeIndividual: 'Individual Driver-Partner',
+    partnerRegTypeCompany: 'Delivery Fleet Company',
+    partnerRegCompanyNameLabel: 'Company Name',
+    partnerRegFullNameLabel: 'Full Name',
+    partnerRegNamePlaceholder: 'Partner or Company Name',
+    partnerRegPhoneLabel: 'Operational Phone',
+    partnerRegGovernorateLabel: 'Primary Governorate',
+    partnerRegZonesLabel: 'Covered Delivery Zones',
+    partnerRegVehiclesTitle: 'Vehicle(s) Information',
+    partnerRegAddVehicleBtn: 'Add Vehicle',
+    partnerRegVehicleIndexLabel: (idx) => `Vehicle #${idx}`,
+    partnerRegVehicleClassLabel: 'Class',
+    partnerRegPlateLabel: 'Plate No.',
+    partnerRegPlatePlaceholder: 'Plate number',
+    partnerRegMakeModelLabel: 'Make & Model',
+    partnerRegMakeModelPlaceholder: 'e.g. Kia Bongo 2022',
+    partnerRegCapacityLabel: 'Capacity (Units)',
+    partnerRegTempSupportLabel: 'Temperature Support',
+    partnerRegTempAmbient: 'Ambient',
+    partnerRegTempChilled: 'Chilled',
+    partnerRegTempFrozen: 'Frozen',
+    partnerRegDocsTitle: 'Official Documents Declaration',
+    partnerRegDocsNotice: 'Document image upload is not currently enabled — the platform team will contact you to verify documents.',
+    partnerRegDocLicense: 'Valid Driver License',
+    partnerRegDocRegistration: 'Valid Vehicle Registration',
+    partnerRegDocInsurance: 'Valid Vehicle Insurance',
+    partnerRegDocInspection: 'Safety Inspection Passed',
+    partnerRegPayoutMethodLabel: 'Payout Method',
+    partnerRegPayoutBank: 'Bank Transfer',
+    partnerRegPayoutCash: 'Cash Settlement',
+    partnerRegPayoutRefLabel: 'Wallet / Account Reference (Optional)',
+    partnerRegPayoutRefPlaceholder: 'ZainCash or Bank Ref',
+    partnerRegLegalNotice: 'Legal Notice: These onboarding terms are a draft needing legal review.',
+    partnerRegAcceptTermsText: 'I accept the draft terms and conditions for Dalil Al-Khairat Delivery Network (draft needing legal review) and confirm all details are accurate.',
+    partnerRegSubmitBtn: 'Submit Delivery Partner Application',
+    partnerRegStatusPhoneLabel: 'Registered Phone Number',
+    partnerRegStatusCodeLabel: 'Tracking Code (DP-XXXXXX)',
+    partnerRegCheckStatusBtn: 'Check Status',
+    partnerRegReasonLabel: 'Reason:',
+    partnerRegSubmittedAtLabel: 'Submitted:',
+    // DeliveryPartnerPortalView Extended
+    partnerPortalFailReasonStoreClosed: 'Store closed',
+    partnerPortalFailReasonCustomerRefused: 'Store refused delivery',
+    partnerPortalFailReasonAddressNotFound: 'Address not found',
+    partnerPortalFailReasonVehicleIssue: 'Vehicle breakdown',
+    partnerPortalFailReasonOther: 'Other reason',
+    partnerPortalJobStatusOpen: 'Open',
+    partnerPortalJobStatusAssigned: 'Assigned',
+    partnerPortalJobStatusAccepted: 'Accepted',
+    partnerPortalJobStatusAtPickup: 'At Warehouse',
+    partnerPortalJobStatusPickedUp: 'Picked Up',
+    partnerPortalJobStatusInTransit: 'In Transit',
+    partnerPortalJobStatusAtDropoff: 'At Store',
+    partnerPortalJobStatusDelivered: 'Delivered',
+    partnerPortalJobStatusFailed: 'Failed',
+    partnerPortalJobStatusCancelled: 'Cancelled',
+    partnerPortalGeoUnsupported: 'Geolocation is unsupported — jobs and badges continue normally.',
+    partnerPortalGeoDenied: 'Location permission denied or unavailable — lists and badges work normally.',
+    partnerPortalReqFailed: 'Request failed',
+    partnerPortalRefreshFailed: 'Failed to refresh',
+    partnerPortalInvalidCreds: 'Invalid login credentials',
+    partnerPortalServerUnreachable: 'Unable to reach server',
+    partnerPortalJobAccepted: 'Job accepted',
+    partnerPortalJobAcceptFailed: 'Failed to accept job',
+    partnerPortalFailNoteShortErr: 'Please enter a short note (min 3 chars)',
+    partnerPortalTempChilled: 'Chilled',
+    partnerPortalTempFrozen: 'Frozen',
+    partnerPortalTempAmbient: 'Ambient',
+    partnerPortalAccStatusActive: 'active',
+    partnerPortalAccStatusPending: 'pending',
+    partnerPortalAccStatusSuspended: 'suspended',
+    partnerPortalAccStatusRejected: 'rejected',
+    partnerPortalAccStatusArchived: 'archived',
+    partnerPortalCodeLabel: 'Partner Registration Code / Driver License',
+    partnerPortalSigningIn: 'Signing in...',
+    partnerPortalSignInBtn: 'Sign In to Portal',
+    partnerPortalDemoAccountsTitle: 'Quick Demo Accounts:',
+    partnerPortalFooterBrand: 'Dalil Al-Khairat Iraq Delivery Network',
+    partnerPortalFallbackDriverTitle: 'Platform Driver',
+    partnerPortalRolePlatformDriver: 'Platform Driver',
+    partnerPortalRoleFleetCompany: 'Fleet Company',
+    partnerPortalRoleIndividualPartner: 'Individual Partner',
+    partnerPortalRefreshTitle: 'Refresh',
+    partnerPortalActiveDriverLabel: 'Active Driver:',
+    partnerPortalMobileDriverLabel: 'Driver:',
+    partnerPortalDriverOffShort: 'Off',
+    partnerPortalDriverOnShort: 'On',
+    partnerPortalLocalOnlyBadge: 'Local device only',
+    partnerPortalRefreshLocationBtn: 'Refresh',
+    partnerPortalFilteredByZones: 'Filtered by coverage zones',
+    partnerPortalLoadingMap: 'Loading map...',
+    partnerPortalNoJobsHint: 'Keep your availability online to receive newly approved jobs within your geofence coverage.',
+    partnerPortalOrderLabel: 'Order:',
+    partnerPortalCodBadge: 'COD',
+    partnerPortalCreditNoCashBadge: 'Credit (No Cash)',
+    partnerPortalEstPayoutLabel: 'Est. Payout',
+    partnerPortalPickupPrefix: 'Pickup: ',
+    partnerPortalDropoffPrefix: 'Dropoff: ',
+    partnerPortalUnitsHeader: 'Units',
+    partnerPortalUnitShort: 'u',
+    partnerPortalTempHeader: 'Temp',
+    partnerPortalOrderTotalHeader: 'Order Total',
+    partnerPortalGeofenceWarningTitle: 'Geofence Warning:',
+    partnerPortalMapShortBtn: 'Map',
+    partnerPortalAcceptingBtn: 'Accepting...',
+    partnerPortalActiveFilterTab: (count) => `Active (${count})`,
+    partnerPortalHistoryFilterTab: (count) => `History (${count})`,
+    partnerPortalNoActiveJobs: 'No active jobs currently assigned',
+    partnerPortalNoHistoryJobs: 'No completed or failed jobs in history',
+    partnerPortalOrderNumberLabel: 'Order:',
+    partnerPortalCollectCodLabel: (amount) => `Collect COD: ${amount}`,
+    partnerPortalPayoutLabel: 'Payout',
+    partnerPortalStep1Pickup: '1. Pickup Warehouse',
+    partnerPortalStep2Dropoff: '2. Dropoff Store',
+    partnerPortalFailureReasonPrefix: 'Failure Reason:',
+    partnerPortalArrivedPickupBtn: 'Arrived at Supplier Warehouse',
+    partnerPortalEnterPickupPinPrompt: 'Enter 4-digit Warehouse Pickup PIN',
+    partnerPortalStartTripBtn: 'Start Delivery Trip',
+    partnerPortalArrivedDropoffBtn: 'Arrived at Store Location',
+    partnerPortalEnterDeliveryPinPrompt: 'Enter 4-digit Store Delivery PIN to Complete',
+    partnerPortalItemsTimelineToggle: (count) => `Items (${count}) & Timeline`,
+    partnerPortalShipmentContentsTitle: 'Shipment Contents:',
+    partnerPortalTimelineTitle: 'Timeline:',
+    partnerPortalTotalEstEarnings: 'Total Est. Earnings',
+    partnerPortalTodayPayout: "Today's Payout",
+    partnerPortalDeliveredJobsCount: 'Delivered Jobs',
+    partnerPortalCodCashCustody: 'COD Cash Custody',
+    partnerPortalRecentDeliveriesTitle: 'Recently Completed Deliveries',
+    partnerPortalFeeAndCodSummary: (commission, codAllowed) =>
+      `Platform Fee: ${commission}% • Partner COD: ${codAllowed ? 'Enabled' : 'Disabled'}`,
+    partnerPortalNoCompletedDeliveries: 'No completed deliveries yet',
+    partnerPortalCreditShortLabel: 'Credit',
+    partnerPortalDriversCountTitle: (count) => `Drivers (${count})`,
+    partnerPortalVehiclesCountTitle: (count) => `Vehicles (${count})`,
+    partnerPortalUnitsWord: 'units',
+    partnerPortalPurposeSupplierExclusive: 'Supplier Exclusive',
+    partnerPortalPurposeRestricted: 'Restricted',
+    partnerPortalPurposeGovernorate: 'Governorate',
+    partnerPortalPurposeDeliveryZone: 'Delivery Zone',
+    partnerPortalEnforcementStrict: 'Strict',
+    partnerPortalEnforcementWarning: 'Warning Only',
+    partnerPortalKm2Unit: 'km²',
+    partnerPortalNavOpenShort: 'Open',
+    partnerPortalNavMineShort: 'Mine',
+    partnerPortalNavEarningsShort: 'Pay',
+    partnerPortalNavAccountShort: 'Account',
+    partnerPortalFailReasonFieldLabel: 'Failure Reason:',
+    partnerPortalFailNoteFieldLabel: 'Driver Note (required):',
+    partnerPortalFailNotePlaceholder: 'e.g. Store closed, no answer on phone...',
+    partnerPortalSubmitFailureBtn: 'Submit Failure Report',
+    partnerPortalJobMapTitle: 'Job Map',
+    // AdminConsoleView Extended
+    adminRoleSuperAdminLabel: 'Super Admin',
+    adminOrderStatusPending: 'Pending',
+    adminOrderStatusApproved: 'Approved',
+    adminOrderStatusAssigned: 'Assigned Driver',
+    adminOrderStatusOutForDelivery: 'Out for Delivery',
+    adminOrderStatusDelivered: 'Delivered',
+    adminOrderStatusCancelled: 'Cancelled',
+    adminOrderStatusDisputed: 'Disputed',
+    adminRange7dCompact: '7d',
+    adminRange30dCompact: '30d',
+    adminRange90dCompact: '90d',
+    adminKpiSubOrders: 'Sub-orders',
+    adminCompletionPrefix: 'Completion • ',
+    adminLiveSnapshot: 'Live snapshot',
+    adminActiveExposure: 'Active exposure',
+    adminOver30Days: 'Over 30 days',
+    adminPendingReviewShort: 'Pending review',
+    adminLowStockSub: 'Stock ≤ 20',
+    adminBelow60Pct: (count) => `${count} below 60%`,
+    adminTooltipDatePrefix: 'Date:',
+    adminSeverityHigh: 'High',
+    adminSeverityMedium: 'Medium',
+    adminOrdersWord: 'orders',
+    adminColSupplier: 'Supplier',
+    adminColOrders: 'Orders',
+    adminColGmv: 'GMV',
+    adminUnitsWord: 'units',
+    adminColProduct: 'Product',
+    adminColRevenue: 'Revenue',
+    adminColActor: 'Actor',
+    adminColEntity: 'Entity',
+    adminColSummaryReason: 'Summary & Reason',
+    adminDiffBtn: 'Diff',
+    adminAuditPageSummary: (page, totalPages, total) => `Page ${page} of ${totalPages} (${total} entries)`,
+    adminRolesMatrixTitle: 'Reference Permissions Matrix',
+    adminSearchGroupSuppliers: 'Suppliers',
+    adminSearchGroupStores: 'Stores',
+    adminSearchGroupDrivers: 'Drivers',
+    adminSearchGroupProducts: 'Products',
+    adminSearchGroupOrders: 'Orders',
+    adminNavGroupLabels: {
+      overview: 'Overview',
+      accounts: 'Accounts',
+      catalog: 'Catalog',
+      orders: 'Orders & Logistics',
+      delivery: 'Delivery Network',
+      finance: 'Finance',
+      content: 'Content & Marketing',
+      geography: 'Geography',
+      settings: 'Settings'
+    },
+    adminNavItems: {
+      overview: {
+        label: 'Operations Overview',
+        desc: 'Live platform KPIs, sales & order trends, credit exposure, and attention queue'
+      },
+      suppliers: {
+        label: 'Suppliers',
+        desc: 'Review supplier verification requests, suspend/activate accounts, and manage order rules.'
+      },
+      stores: {
+        label: 'Retail Stores',
+        desc: 'Monitor retail stores, reliability scores, account blocks, and registered addresses.'
+      },
+      drivers: {
+        label: 'Drivers & Reps',
+        desc: 'Manage field van drivers, active shifts, and operational availability.'
+      },
+      store_staff: {
+        label: 'Store Staff',
+        desc: 'Audit cashier and accountant accounts linked to retail stores.'
+      },
+      products: {
+        label: 'Unified Products',
+        desc: 'Manage canonical EAN/GTIN product catalog, categories, and storage attributes.'
+      },
+      brands: {
+        label: 'Brands',
+        desc: 'Manage brand registry, logos, and authorized distributor badges.'
+      },
+      offers: {
+        label: 'Supplier Offers',
+        desc: 'Monitor pricing, stock levels, near-expiry clearances, and suspend flagged offers.'
+      },
+      orders: {
+        label: 'All Orders',
+        desc: 'Track all wholesale sub-orders, catch stuck orders, and perform audited overrides.'
+      },
+      disputes: {
+        label: 'Disputes & RMA',
+        desc: 'Resolve store-supplier disputes, damaged goods claims, and RMA credit notes.'
+      },
+      fleet: {
+        label: 'Fleet Dispatch',
+        desc: 'Oversee delivery routes, mobile van inventory, and field visit compliance.'
+      },
+      dispatch_board: {
+        label: 'Dispatch Board',
+        desc: 'Monitor open delivery jobs, SLA alerts, eligible driver assignment, and failed job recovery.'
+      },
+      delivery_network: {
+        label: 'Platform Delivery Network',
+        desc: 'Delivery partners, vehicles, platform drivers, rate cards, supplier delivery settings, and fee simulator.'
+      },
+      credit_limits: {
+        label: 'Credit Limits',
+        desc: 'Monitor store credit exposure, debt aging buckets, and account freezes.'
+      },
+      credit_upgrades: {
+        label: 'Upgrade Requests',
+        desc: 'Approve or defer credit limit increase requests based on repayment history.'
+      },
+      ledger: {
+        label: 'Financial Ledger',
+        desc: 'Audit append-only financial ledger entries, payment receipts, and reversals.'
+      },
+      settlements: {
+        label: 'Settlements',
+        desc: 'Reconcile shift close reports, cash variances, and driver-supplier settlements.'
+      },
+      banners: {
+        label: 'Promotional Banners',
+        desc: 'Configure hero banners and seasonal campaigns in the wholesale marketplace.'
+      },
+      collections: {
+        label: 'Curated Collections',
+        desc: 'Curate featured product shelves and category spotlights.'
+      },
+      collective_pools: {
+        label: 'Collective Buying Pools',
+        desc: 'Launch and monitor collective bulk buying campaigns for neighborhood stores.'
+      },
+      notifications: {
+        label: 'Broadcast Notifications',
+        desc: 'Send targeted operational announcements to stores, suppliers, or drivers.'
+      },
+      geography: {
+        label: 'Governorates & Zones',
+        desc: 'Manage governorates, districts, delivery zones, and supplier coverage maps.'
+      },
+      geofences: {
+        label: 'Geofences & Zoning',
+        desc: 'Manage circle and polygon geofences, automatic discovery, and coverage simulator.'
+      },
+      platform_settings: {
+        label: 'Platform Settings',
+        desc: 'Configure global marketplace defaults, order rule policies, and FX reference.'
+      },
+      roles_permissions: {
+        label: 'Roles & Permissions',
+        desc: 'Inspect administrative role templates and sensitive permission definitions.'
+      },
+      audit_log: {
+        label: 'Audit Logs',
+        desc: 'Inspect immutable admin action logs with filters and before/after diffs.'
+      },
+      api_docs: {
+        label: 'API Documentation',
+        desc: 'Interactive OpenAPI specification and live endpoint tester.'
+      }
+    }
   }
 };
 

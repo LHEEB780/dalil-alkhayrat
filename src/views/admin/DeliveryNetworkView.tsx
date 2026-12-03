@@ -1942,7 +1942,7 @@ export const DeliveryNetworkView: React.FC<DeliveryNetworkViewProps> = ({
               </div>
               <div>
                 <label className="block text-[11px] font-bold text-[#4A4747] mb-1">
-                  {isAr ? 'عمولة الشركاء (%) — للمرحلة D3' : 'Partner Commission (%) — D3'}
+                  {isAr ? 'عمولة الشركاء (%)' : 'Partner Commission (%)'}
                 </label>
                 <input
                   type="number"

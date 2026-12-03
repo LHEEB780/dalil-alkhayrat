@@ -107,33 +107,21 @@ export type AdminSectionId =
 
 interface AdminNavItem {
   id: AdminSectionId;
-  labelAr: string;
-  labelEn: string;
-  descAr: string;
-  descEn: string;
   icon: React.ComponentType<{ className?: string }>;
   implemented?: boolean;
 }
 
 interface AdminNavGroup {
-  groupId: string;
-  labelAr: string;
-  labelEn: string;
+  groupId: keyof (typeof translations)['ar']['adminNavGroupLabels'];
   items: AdminNavItem[];
 }
 
 const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   {
     groupId: 'overview',
-    labelAr: 'نظرة عامة',
-    labelEn: 'Overview',
     items: [
       {
         id: 'overview',
-        labelAr: 'لوحة مؤشرات الأداء',
-        labelEn: 'Operations Overview',
-        descAr: 'المؤشرات الحية لحجم التداول والطلبات والائتمان وعناصر الانتباه',
-        descEn: 'Live platform KPIs, sales & order trends, credit exposure, and attention queue',
         icon: LayoutDashboard,
         implemented: true
       }
@@ -141,282 +129,68 @@ const ADMIN_NAV_GROUPS: AdminNavGroup[] = [
   },
   {
     groupId: 'accounts',
-    labelAr: 'الحسابات',
-    labelEn: 'Accounts',
     items: [
-      {
-        id: 'suppliers',
-        labelAr: 'الموردون',
-        labelEn: 'Suppliers',
-        descAr: 'مراجعة طلبات التوثيق، تفعيل أو إيقاف الحسابات، وإدارة قواعد الطلب للموردين.',
-        descEn: 'Review supplier verification requests, suspend/activate accounts, and manage order rules.',
-        icon: Building2,
-        implemented: true
-      },
-      {
-        id: 'stores',
-        labelAr: 'المتاجر',
-        labelEn: 'Retail Stores',
-        descAr: 'مراقبة متاجر التجزئة، درجات الموثوقية، التجميد المؤقت، وعناوين التوصيل.',
-        descEn: 'Monitor retail stores, reliability scores, account blocks, and registered addresses.',
-        icon: Store,
-        implemented: true
-      },
-      {
-        id: 'drivers',
-        labelAr: 'السائقون',
-        labelEn: 'Drivers & Reps',
-        descAr: 'متابعة السائقين والمندوبين الميدانيين، الورديات النشطة، وحالة التفرغ.',
-        descEn: 'Manage field van drivers, active shifts, and operational availability.',
-        icon: Truck,
-        implemented: true
-      },
-      {
-        id: 'store_staff',
-        labelAr: 'موظفو المتاجر',
-        labelEn: 'Store Staff',
-        descAr: 'عرض وإدارة حسابات الكاشير والمحاسبين المرتبطين بالمتاجر.',
-        descEn: 'Audit cashier and accountant accounts linked to retail stores.',
-        icon: Users,
-        implemented: true
-      }
+      { id: 'suppliers', icon: Building2, implemented: true },
+      { id: 'stores', icon: Store, implemented: true },
+      { id: 'drivers', icon: Truck, implemented: true },
+      { id: 'store_staff', icon: Users, implemented: true }
     ]
   },
   {
     groupId: 'catalog',
-    labelAr: 'الكتالوج',
-    labelEn: 'Catalog',
     items: [
-      {
-        id: 'products',
-        labelAr: 'المنتجات الموحدة',
-        labelEn: 'Unified Products',
-        descAr: 'إدارة دليل الباركود الدولي الموحد (EAN/GTIN)، التصنيفات، وبيانات التخزين.',
-        descEn: 'Manage canonical EAN/GTIN product catalog, categories, and storage attributes.',
-        icon: Package,
-        implemented: true
-      },
-      {
-        id: 'brands',
-        labelAr: 'العلامات التجارية',
-        labelEn: 'Brands',
-        descAr: 'اعتماد العلامات التجارية، الشعارات، وربط الموزعين الرسميين.',
-        descEn: 'Manage brand registry, logos, and authorized distributor badges.',
-        icon: Award,
-        implemented: true
-      },
-      {
-        id: 'offers',
-        labelAr: 'عروض الموردين',
-        labelEn: 'Supplier Offers',
-        descAr: 'مراقبة الأسعار، الكميات المتوفرة، تصفيات قرب الصلاحية، وإيقاف العروض المخالفة.',
-        descEn: 'Monitor pricing, stock levels, near-expiry clearances, and suspend flagged offers.',
-        icon: Tag,
-        implemented: true
-      }
+      { id: 'products', icon: Package, implemented: true },
+      { id: 'brands', icon: Award, implemented: true },
+      { id: 'offers', icon: Tag, implemented: true }
     ]
   },
   {
     groupId: 'orders',
-    labelAr: 'الطلبات واللوجستيات',
-    labelEn: 'Orders & Logistics',
     items: [
-      {
-        id: 'orders',
-        labelAr: 'جميع الطلبات',
-        labelEn: 'All Orders',
-        descAr: 'تتبع الطلبات الفرعية، الكشف عن الطلبات العالقة، وتجاوز الحالات عند الحاجة.',
-        descEn: 'Track all wholesale sub-orders, catch stuck orders, and perform audited overrides.',
-        icon: ShoppingBag,
-        implemented: true
-      },
-      {
-        id: 'disputes',
-        labelAr: 'النزاعات والمرتجعات',
-        labelEn: 'Disputes & RMA',
-        descAr: 'معالجة النزاعات بين المتاجر والموردين وإشعارات المرتجعات والتالف.',
-        descEn: 'Resolve store-supplier disputes, damaged goods claims, and RMA credit notes.',
-        icon: Scale,
-        implemented: true
-      },
-      {
-        id: 'fleet',
-        labelAr: 'أسطول التوصيل',
-        labelEn: 'Fleet Dispatch',
-        descAr: 'متابعة خطوط السير، حمولة الفانات، ومؤشرات الالتزام بالزيارات الميدانية.',
-        descEn: 'Oversee delivery routes, mobile van inventory, and field visit compliance.',
-        icon: Activity,
-        implemented: true
-      }
+      { id: 'orders', icon: ShoppingBag, implemented: true },
+      { id: 'disputes', icon: Scale, implemented: true },
+      { id: 'fleet', icon: Activity, implemented: true }
     ]
   },
   {
     groupId: 'delivery',
-    labelAr: 'شبكة التوصيل',
-    labelEn: 'Delivery Network',
     items: [
-      {
-        id: 'dispatch_board',
-        labelAr: 'لوحة التوزيع',
-        labelEn: 'Dispatch Board',
-        descAr: 'متابعة مهام التوصيل المفتوحة، تنبيهات التأخر، التوزيع على السائقين/الشركاء وإعادة فتح المهام الفاشلة.',
-        descEn: 'Monitor open delivery jobs, SLA alerts, eligible driver assignment, and failed job recovery.',
-        icon: Activity,
-        implemented: true
-      },
-      {
-        id: 'delivery_network',
-        labelAr: 'شبكة توصيل المنصة',
-        labelEn: 'Platform Delivery Network',
-        descAr: 'شركاء التوصيل، المركبات، سائقو المنصة، بطاقة الأسعار، إعدادات الموردين ومحاكي الرسوم.',
-        descEn: 'Delivery partners, vehicles, platform drivers, rate cards, supplier delivery settings, and fee simulator.',
-        icon: Truck,
-        implemented: true
-      }
+      { id: 'dispatch_board', icon: Activity, implemented: true },
+      { id: 'delivery_network', icon: Truck, implemented: true }
     ]
   },
   {
     groupId: 'finance',
-    labelAr: 'المالية',
-    labelEn: 'Finance',
     items: [
-      {
-        id: 'credit_limits',
-        labelAr: 'سقوف الائتمان',
-        labelEn: 'Credit Limits',
-        descAr: 'مراجعة حسابات الائتمان، أعمار الديون، وتجميد أو فك تجميد الحسابات المتعثرة.',
-        descEn: 'Monitor store credit exposure, debt aging buckets, and account freezes.',
-        icon: CreditCard
-      },
-      {
-        id: 'credit_upgrades',
-        labelAr: 'طلبات رفع الحد',
-        labelEn: 'Upgrade Requests',
-        descAr: 'البت في طلبات زيادة الحدود الائتمانية للمتاجر بناءً على سجل السداد.',
-        descEn: 'Approve or defer credit limit increase requests based on repayment history.',
-        icon: TrendingUp
-      },
-      {
-        id: 'ledger',
-        labelAr: 'دفتر الأستاذ',
-        labelEn: 'Financial Ledger',
-        descAr: 'تصفح جميع القيود المالية التراكمية وسندات القبض والقيود العكسية.',
-        descEn: 'Audit append-only financial ledger entries, payment receipts, and reversals.',
-        icon: BookOpen
-      },
-      {
-        id: 'settlements',
-        labelAr: 'التسويات المالية',
-        labelEn: 'Settlements',
-        descAr: 'اعتماد تقارير إغلاق الورديات وتسويات الكاش والعمولات بين الموردين والمناديب.',
-        descEn: 'Reconcile shift close reports, cash variances, and driver-supplier settlements.',
-        icon: HandCoins
-      }
+      { id: 'credit_limits', icon: CreditCard },
+      { id: 'credit_upgrades', icon: TrendingUp },
+      { id: 'ledger', icon: BookOpen },
+      { id: 'settlements', icon: HandCoins }
     ]
   },
   {
     groupId: 'content',
-    labelAr: 'المحتوى والتسويق',
-    labelEn: 'Content & Marketing',
     items: [
-      {
-        id: 'banners',
-        labelAr: 'البنرات الترويجية',
-        labelEn: 'Promotional Banners',
-        descAr: 'تخصيص البنرات الإعلانية والحملات الموسمية في شاشات سوق الجملة.',
-        descEn: 'Configure hero banners and seasonal campaigns in the wholesale marketplace.',
-        icon: Sparkles
-      },
-      {
-        id: 'collections',
-        labelAr: 'المجموعات المختارة',
-        labelEn: 'Curated Collections',
-        descAr: 'إنشاء قوائم منتجات مميزة ورفوف عروض موسمية للقطاعات الغذائية.',
-        descEn: 'Curate featured product shelves and category spotlights.',
-        icon: LayoutGrid
-      },
-      {
-        id: 'collective_pools',
-        labelAr: 'الشراء الجماعي',
-        labelEn: 'Collective Buying Pools',
-        descAr: 'إطلاق وإدارة حملات التجميع الشرائي للمتاجر للحصول على خصومات المصانع.',
-        descEn: 'Launch and monitor collective bulk buying campaigns for neighborhood stores.',
-        icon: Layers
-      },
-      {
-        id: 'notifications',
-        labelAr: 'الإشعارات الجماعية',
-        labelEn: 'Broadcast Notifications',
-        descAr: 'إرسال تنبيهات وإعلانات مستهدفة للمتاجر أو الموردين أو السائقين.',
-        descEn: 'Send targeted operational announcements to stores, suppliers, or drivers.',
-        icon: Megaphone
-      }
+      { id: 'banners', icon: Sparkles },
+      { id: 'collections', icon: LayoutGrid },
+      { id: 'collective_pools', icon: Layers },
+      { id: 'notifications', icon: Megaphone }
     ]
   },
   {
     groupId: 'geography',
-    labelAr: 'الجغرافيا',
-    labelEn: 'Geography',
     items: [
-      {
-        id: 'geography',
-        labelAr: 'المحافظات ومناطق التوصيل',
-        labelEn: 'Governorates & Zones',
-        descAr: 'إدارة التسلسل الجغرافي (المحافظة ← القضاء ← المنطقة) ونطاقات تغطية الموردين.',
-        descEn: 'Manage governorates, districts, delivery zones, and supplier coverage maps.',
-        icon: MapPin
-      },
-      {
-        id: 'geofences',
-        labelAr: 'السياقات الجغرافية (G1+G2)',
-        labelEn: 'Geofences & Zoning (G1+G2)',
-        descAr: 'إدارة الدوائر والمضلعات الجغرافية، الاكتشاف التلقائي، ومحاكي التغطية.',
-        descEn: 'Manage circle and polygon geofences, automatic discovery, and coverage simulator.',
-        icon: Compass,
-        implemented: true
-      }
+      { id: 'geography', icon: MapPin },
+      { id: 'geofences', icon: Compass, implemented: true }
     ]
   },
   {
     groupId: 'settings',
-    labelAr: 'الإعدادات',
-    labelEn: 'Settings',
     items: [
-      {
-        id: 'platform_settings',
-        labelAr: 'إعدادات المنصة',
-        labelEn: 'Platform Settings',
-        descAr: 'تهيئة السياسات العامة، حدود الطلب الدنيا الافتراضية، وأسعار الصرف المرجعية.',
-        descEn: 'Configure global marketplace defaults, order rule policies, and FX reference.',
-        icon: Settings
-      },
-      {
-        id: 'roles_permissions',
-        labelAr: 'الأدوار والصلاحيات',
-        labelEn: 'Roles & Permissions',
-        descAr: 'استعراض الأدوار الوظيفية ومصفوفة الصلاحيات الحساسة على مستوى المنصة.',
-        descEn: 'Inspect administrative role templates and sensitive permission definitions.',
-        icon: ShieldCheck,
-        implemented: true
-      },
-      {
-        id: 'audit_log',
-        labelAr: 'سجل التدقيق',
-        labelEn: 'Audit Logs',
-        descAr: 'مراجعة سجل العمليات الإدارية الحساسة والتغييرات التاريخية مع التصفية.',
-        descEn: 'Inspect immutable admin action logs with filters and before/after diffs.',
-        icon: FileText,
-        implemented: true
-      },
-      {
-        id: 'api_docs',
-        labelAr: 'توثيق واجهات API',
-        labelEn: 'API Documentation',
-        descAr: 'مواصفات OpenAPI التفاعلية واختبار نقاط النهاية في المنصة.',
-        descEn: 'Interactive OpenAPI specification and live endpoint tester.',
-        icon: FileCode2,
-        implemented: true
-      }
+      { id: 'platform_settings', icon: Settings },
+      { id: 'roles_permissions', icon: ShieldCheck, implemented: true },
+      { id: 'audit_log', icon: FileText, implemented: true },
+      { id: 'api_docs', icon: FileCode2, implemented: true }
     ]
   }
 ];
@@ -795,43 +569,43 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
     switch (status) {
       case 'pending':
         return {
-          label: isAr ? 'قيد الانتظار' : 'Pending',
+          label: t.adminOrderStatusPending,
           color: 'bg-amber-50 text-amber-800 border-amber-200',
           barColor: 'bg-amber-500'
         };
       case 'approved':
         return {
-          label: isAr ? 'مقبول' : 'Approved',
+          label: t.adminOrderStatusApproved,
           color: 'bg-blue-50 text-blue-800 border-blue-200',
           barColor: 'bg-blue-500'
         };
       case 'assigned_driver':
         return {
-          label: isAr ? 'مسند لسائق' : 'Assigned Driver',
+          label: t.adminOrderStatusAssigned,
           color: 'bg-indigo-50 text-indigo-800 border-indigo-200',
           barColor: 'bg-indigo-500'
         };
       case 'out_for_delivery':
         return {
-          label: isAr ? 'جاري التوصيل' : 'Out for Delivery',
+          label: t.adminOrderStatusOutForDelivery,
           color: 'bg-sky-50 text-sky-800 border-sky-200',
           barColor: 'bg-sky-500'
         };
       case 'delivered':
         return {
-          label: isAr ? 'تم التسليم' : 'Delivered',
+          label: t.adminOrderStatusDelivered,
           color: 'bg-emerald-50 text-emerald-800 border-emerald-200',
           barColor: 'bg-[#00A046]'
         };
       case 'cancelled':
         return {
-          label: isAr ? 'ملغي' : 'Cancelled',
+          label: t.adminOrderStatusCancelled,
           color: 'bg-red-50 text-red-700 border-red-200',
           barColor: 'bg-red-500'
         };
       case 'disputed':
         return {
-          label: isAr ? 'نزاع مفتوح' : 'Disputed',
+          label: t.adminOrderStatusDisputed,
           color: 'bg-rose-50 text-rose-800 border-rose-200',
           barColor: 'bg-rose-600'
         };
@@ -871,7 +645,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
               {t.adminConsoleBadge}
             </div>
             <div className="text-[11px] font-semibold text-[#797878]">
-              {isAr ? 'المدير العام (Super Admin)' : 'Super Admin'}
+              {t.adminRoleSuperAdminLabel}
             </div>
           </div>
         </div>
@@ -889,7 +663,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
         {ADMIN_NAV_GROUPS.map((group) => (
           <div key={group.groupId}>
             <div className="px-2.5 mb-1.5 text-[11px] font-extrabold uppercase tracking-wide text-[#797878]">
-              {isAr ? group.labelAr : group.labelEn}
+              {t.adminNavGroupLabels[group.groupId]}
             </div>
             <div className="space-y-1">
               {group.items.map((item) => {
@@ -912,7 +686,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                           isActive ? 'text-white' : 'text-[#00A046]'
                         }`}
                       />
-                      <span className="truncate">{isAr ? item.labelAr : item.labelEn}</span>
+                      <span className="truncate">{t.adminNavItems[item.id].label}</span>
                     </span>
                     {!item.implemented ? (
                       <span
@@ -1048,7 +822,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
         <div className="bg-white rounded-xl sm:rounded-2xl border border-[#E5E7EB] px-3 py-2.5 sm:px-4 sm:py-3.5 flex items-center justify-between gap-2 shadow-xs">
           <div className="min-w-0">
             <h1 className="text-sm sm:text-lg font-black text-[#221F1F] truncate">
-              {isAr ? currentNavItem.labelAr : currentNavItem.labelEn}
+              {t.adminNavItems[currentNavItem.id].label}
             </h1>
             <p className="hidden md:block text-xs text-[#797878] mt-0.5 truncate">
               {t.adminConsoleSubtitle}
@@ -1060,16 +834,10 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
               {(['7d', '30d', '90d'] as const).map((r) => {
                 const compactLabel =
                   r === '7d'
-                    ? isAr
-                      ? '7ي'
-                      : '7d'
+                    ? t.adminRange7dCompact
                     : r === '30d'
-                    ? isAr
-                      ? '30ي'
-                      : '30d'
-                    : isAr
-                    ? '90ي'
-                    : '90d';
+                    ? t.adminRange30dCompact
+                    : t.adminRange90dCompact;
                 const fullLabel =
                   r === '7d' ? t.adminRange7d : r === '30d' ? t.adminRange30d : t.adminRange90d;
                 const active = range === r;
@@ -1161,7 +929,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
               <div className="bg-white rounded-xl sm:rounded-2xl border border-[#E5E7EB] p-3 sm:p-4 shadow-xs flex flex-col justify-between">
                 <div className="flex items-center justify-between gap-1.5 mb-1.5">
                   <span className="text-[11px] sm:text-xs font-bold text-[#797878] leading-tight line-clamp-1">
-                    {isAr ? 'الطلبات الفرعية (لكل مورد)' : 'Sub-orders'}
+                    {t.adminKpiSubOrders}
                   </span>
                   <div className="w-6 h-6 sm:w-7 sm:h-7 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center shrink-0">
                     <ShoppingBag className="w-3.5 h-3.5" />
@@ -1191,7 +959,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                   </span>
                 </div>
                 <div className="text-[10px] sm:text-[11px] font-semibold text-[#797878] truncate mt-1">
-                  {isAr ? `نسبة الإتمام • ${periodCaption}` : `Completion • ${periodCaption}`}
+                  {`${t.adminCompletionPrefix}${periodCaption}`}
                 </div>
               </div>
 
@@ -1249,7 +1017,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                   {kpis.pendingSuppliersCount}
                 </div>
                 <div className="text-[10px] font-semibold text-[#797878] truncate mt-0.5">
-                  {isAr ? 'حالة حالية' : 'Live snapshot'}
+                  {t.adminLiveSnapshot}
                 </div>
               </button>
 
@@ -1268,7 +1036,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                   {formatCurrency(kpis.totalUsedCreditIQD, currency, language)}
                 </div>
                 <div className="text-[10px] font-semibold text-[#797878] truncate mt-0.5">
-                  {isAr ? 'الرصيد القائم' : 'Active exposure'}
+                  {t.adminActiveExposure}
                 </div>
               </button>
 
@@ -1291,7 +1059,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                   {formatCurrency(kpis.totalOverdueDebtIQD, currency, language)}
                 </div>
                 <div className="text-[10px] font-semibold text-[#797878] truncate mt-0.5">
-                  {isAr ? 'تتطلب متابعة' : 'Over 30 days'}
+                  {t.adminOver30Days}
                 </div>
               </button>
 
@@ -1314,7 +1082,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                   {kpis.pendingCreditUpgradesCount}
                 </div>
                 <div className="text-[10px] font-semibold text-[#797878] truncate mt-0.5">
-                  {isAr ? 'قيد المراجعة' : 'Pending review'}
+                  {t.adminPendingReviewShort}
                 </div>
               </button>
 
@@ -1337,7 +1105,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                   {kpis.lowStockOffersCount}
                 </div>
                 <div className="text-[10px] font-semibold text-[#797878] truncate mt-0.5">
-                  {isAr ? 'عروض ≤ 20' : 'Stock ≤ 20'}
+                  {t.adminLowStockSub}
                 </div>
               </button>
 
@@ -1357,9 +1125,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                     {kpis.catalogQualityPercent}%
                   </div>
                   <div className="text-[10px] font-semibold text-[#797878] truncate mt-0.5">
-                    {isAr
-                      ? `${kpis.catalogLowQualityCount || 0} أقل من 60%`
-                      : `${kpis.catalogLowQualityCount || 0} below 60%`}
+                    {t.adminBelow60Pct(kpis.catalogLowQualityCount || 0)}
                   </div>
                 </button>
               )}
@@ -1440,7 +1206,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                           }
                           return [Number(value) || 0, t.adminChartOrdersLabel];
                         }}
-                        labelFormatter={(label) => `${isAr ? 'التاريخ:' : 'Date:'} ${label}`}
+                        labelFormatter={(label) => `${t.adminTooltipDatePrefix} ${label}`}
                       />
                       <Bar
                         yAxisId="orders"
@@ -1558,13 +1324,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                                 : 'bg-amber-100 text-amber-800'
                             }`}
                           >
-                            {item.severity === 'high'
-                              ? isAr
-                                ? 'عاجل'
-                                : 'High'
-                              : isAr
-                              ? 'متابعة'
-                              : 'Medium'}
+                            {item.severity === 'high' ? t.adminSeverityHigh : t.adminSeverityMedium}
                           </span>
                           <span className="text-xs sm:text-sm font-extrabold text-[#221F1F] truncate">
                             {isAr ? item.titleAr : item.titleEn}
@@ -1606,7 +1366,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                               #{idx + 1} {getLocalizedText(s.supplierName, language)}
                             </div>
                             <div className="text-[11px] text-[#797878]">
-                              {s.ordersCount} {isAr ? 'طلب' : 'orders'}
+                              {s.ordersCount} {t.adminOrdersWord}
                             </div>
                           </div>
                           <div className="text-xs font-black text-[#00A046] shrink-0">
@@ -1622,9 +1382,9 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                         <thead>
                           <tr className="border-b border-[#E5E7EB] text-[#797878]">
                             <th className="py-2 text-start font-bold">#</th>
-                            <th className="py-2 text-start font-bold">{isAr ? 'المورد' : 'Supplier'}</th>
-                            <th className="py-2 text-center font-bold">{isAr ? 'الطلبات' : 'Orders'}</th>
-                            <th className="py-2 text-end font-bold">{isAr ? 'المبيعات' : 'GMV'}</th>
+                            <th className="py-2 text-start font-bold">{t.adminColSupplier}</th>
+                            <th className="py-2 text-center font-bold">{t.adminColOrders}</th>
+                            <th className="py-2 text-end font-bold">{t.adminColGmv}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#F3F4F6]">
@@ -1670,7 +1430,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                               #{idx + 1} {getLocalizedText(p.productName, language)}
                             </div>
                             <div className="text-[11px] text-[#797878]">
-                              {p.quantity} {isAr ? 'وحدة' : 'units'} • {p.barcode}
+                              {p.quantity} {t.adminUnitsWord} • {p.barcode}
                             </div>
                           </div>
                           <div className="text-xs font-black text-[#00A046] shrink-0">
@@ -1686,9 +1446,9 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                         <thead>
                           <tr className="border-b border-[#E5E7EB] text-[#797878]">
                             <th className="py-2 text-start font-bold">#</th>
-                            <th className="py-2 text-start font-bold">{isAr ? 'المنتج' : 'Product'}</th>
+                            <th className="py-2 text-start font-bold">{t.adminColProduct}</th>
                             <th className="py-2 text-center font-bold">{t.quantity}</th>
-                            <th className="py-2 text-end font-bold">{isAr ? 'الإيراد' : 'Revenue'}</th>
+                            <th className="py-2 text-end font-bold">{t.adminColRevenue}</th>
                           </tr>
                         </thead>
                         <tbody className="divide-y divide-[#F3F4F6]">
@@ -1953,9 +1713,9 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                     <tr className="border-b border-[#E5E7EB] text-[#797878]">
                       <th className="py-2.5 text-start font-bold">{t.date}</th>
                       <th className="py-2.5 text-start font-bold">{t.adminAuditFilterAction}</th>
-                      <th className="py-2.5 text-start font-bold">{isAr ? 'المنفّذ' : 'Actor'}</th>
-                      <th className="py-2.5 text-start font-bold">{isAr ? 'الكيان' : 'Entity'}</th>
-                      <th className="py-2.5 text-start font-bold">{isAr ? 'الملخص والسبب' : 'Summary & Reason'}</th>
+                      <th className="py-2.5 text-start font-bold">{t.adminColActor}</th>
+                      <th className="py-2.5 text-start font-bold">{t.adminColEntity}</th>
+                      <th className="py-2.5 text-start font-bold">{t.adminColSummaryReason}</th>
                       <th className="py-2.5 text-end font-bold">{t.details}</th>
                     </tr>
                   </thead>
@@ -2006,7 +1766,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                                   ) : (
                                     <ChevronDown className="w-3.5 h-3.5" />
                                   )}
-                                  <span>{isAr ? 'قبل/بعد' : 'Diff'}</span>
+                                  <span>{t.adminDiffBtn}</span>
                                 </button>
                               )}
                             </td>
@@ -2038,9 +1798,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
               {auditResult && auditResult.totalPages > 1 && (
                 <div className="mt-4 pt-3 border-t border-[#F3F4F6] flex items-center justify-between text-xs">
                   <span className="text-[#797878] font-semibold">
-                    {isAr
-                      ? `صفحة ${auditResult.page} من ${auditResult.totalPages} (${auditResult.total} سجل)`
-                      : `Page ${auditResult.page} of ${auditResult.totalPages} (${auditResult.total} entries)`}
+                    {t.adminAuditPageSummary(auditResult.page, auditResult.totalPages, auditResult.total)}
                   </span>
                   <div className="flex items-center gap-1.5">
                     <button
@@ -2069,7 +1827,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
     );
   };
 
-  // Roles & Permissions Section Renderer (Read-Only in Phase 1)
+  // Roles & Permissions Section Renderer (Read-Only)
   const renderRolesAndPermissions = () => (
     <div className="space-y-5">
       <div className="bg-white rounded-2xl border border-[#E5E7EB] p-4 sm:p-5 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -2142,7 +1900,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
       <div className="bg-white rounded-2xl border border-[#E5E7EB] p-4 sm:p-5 shadow-xs space-y-4">
         <div className="flex items-center justify-between">
           <h2 className="text-sm sm:text-base font-extrabold text-[#221F1F]">
-            {isAr ? 'مصفوفة الصلاحيات المرجعية' : 'Reference Permissions Matrix'}
+            {t.adminRolesMatrixTitle}
           </h2>
           <span className="text-[11px] font-bold text-[#797878]">{t.adminEditingComingSoon}</span>
         </div>
@@ -2220,10 +1978,10 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
         </div>
 
         <h1 className="text-xl sm:text-2xl font-black text-[#221F1F] mb-2">
-          {isAr ? currentNavItem.labelAr : currentNavItem.labelEn}
+          {t.adminNavItems[currentNavItem.id].label}
         </h1>
         <p className="text-sm text-[#4A4747] leading-relaxed max-w-xl mx-auto mb-4">
-          {isAr ? currentNavItem.descAr : currentNavItem.descEn}
+          {t.adminNavItems[currentNavItem.id].desc}
         </p>
         <p className="text-xs text-[#797878] bg-[#F9FAFB] border border-[#E5E7EB] rounded-xl p-3 max-w-xl mx-auto mb-6">
           {t.adminComingSoonNote}
@@ -2305,7 +2063,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                 {t.adminConsoleTitle}
               </div>
               <div className="text-[11px] text-[#797878] truncate">
-                {isAr ? currentNavItem.labelAr : currentNavItem.labelEn}
+                {t.adminNavItems[currentNavItem.id].label}
               </div>
             </div>
           </div>
@@ -2361,11 +2119,11 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                     <div className="space-y-2.5">
                       {(
                         [
-                          { key: 'suppliers', titleAr: 'الموردون', titleEn: 'Suppliers' },
-                          { key: 'stores', titleAr: 'المتاجر', titleEn: 'Stores' },
-                          { key: 'drivers', titleAr: 'السائقون', titleEn: 'Drivers' },
-                          { key: 'products', titleAr: 'المنتجات', titleEn: 'Products' },
-                          { key: 'orders', titleAr: 'الطلبات', titleEn: 'Orders' }
+                          { key: 'suppliers', title: t.adminSearchGroupSuppliers },
+                          { key: 'stores', title: t.adminSearchGroupStores },
+                          { key: 'drivers', title: t.adminSearchGroupDrivers },
+                          { key: 'products', title: t.adminSearchGroupProducts },
+                          { key: 'orders', title: t.adminSearchGroupOrders }
                         ] as const
                       ).map((group) => {
                         const hits = searchResults?.[group.key] || [];
@@ -2373,7 +2131,7 @@ export const AdminConsoleView: React.FC<AdminConsoleViewProps> = ({
                         return (
                           <div key={group.key}>
                             <div className="px-2 py-1 text-[10px] font-extrabold text-[#797878]">
-                              {isAr ? group.titleAr : group.titleEn}
+                              {group.title}
                             </div>
                             <div className="space-y-1">
                               {hits.map((hit) => (

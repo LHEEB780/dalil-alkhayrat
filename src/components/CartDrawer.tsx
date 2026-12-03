@@ -246,7 +246,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
     if (isSubmitting) return;
 
     if (cartItems.length === 0) {
-      setErrorMessage(isAr ? 'السلة فارغة حالياً، يرجى إضافة منتجات أولاً' : 'Your cart is currently empty.');
+      setErrorMessage(t.cartEmptyCheckoutErr);
       return;
     }
     if (hasUnsupportedSuppliers) {
@@ -258,11 +258,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       return;
     }
     if (hasMissingCreditAccount) {
-      setErrorMessage(
-        isAr
-          ? 'لا يوجد حساب ائتماني لديك مع أحد الموردين في السلة. اختر الدفع عند الاستلام أو أزل منتجات المورد.'
-          : 'A supplier in your cart has no credit account with your store. Choose cash on delivery or remove that supplier’s items.'
-      );
+      setErrorMessage(t.cartMissingCreditCheckoutErr);
       return;
     }
 
@@ -297,20 +293,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
       }
 
       if (!res.ok || !data?.success) {
-        throw new Error(
-          data?.message ||
-            (isAr ? `فشل إرسال الطلبية (رمز ${res.status})` : `Order submission failed (${res.status})`)
-        );
+        throw new Error(data?.message || t.cartOrderFailedStatus(res.status));
       }
 
       onClearCart();
       onOrderSuccess(data.data);
       onClose();
     } catch (err: any) {
-      const fallbackMsg =
-        !navigator.onLine
-          ? (isAr ? 'انقطع الاتصال بالشبكة، يرجى التحقق من الإنترنت والمحاولة مرة أخرى' : 'Network disconnected, please check your connection and try again.')
-          : (isAr ? 'حدث خطأ أثناء معالجة الطلب، يرجى المحاولة مرة أخرى' : 'An error occurred while processing the order.');
+      const fallbackMsg = !navigator.onLine ? t.cartNetworkErr : t.cartOrderProcessErr;
       setErrorMessage(err?.message || fallbackMsg);
     } finally {
       setIsSubmitting(false);
@@ -329,12 +319,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
             </div>
             <div>
               <h2 className="text-base font-bold text-[#1F2328]">
-                {isAr ? 'سلة الشراء (تقسيم تلقائي للموردين)' : 'Cart (Auto-Split by Supplier)'}
+                {t.cartDrawerTitle}
               </h2>
               <span className="text-xs text-[#6B7280]">
-                {isAr 
-                  ? `${cartItems.length} أصناف من ${supplierGroups.length} موردين` 
-                  : `${cartItems.length} items from ${supplierGroups.length} suppliers`}
+                {t.cartDrawerItemsSummary(cartItems.length, supplierGroups.length)}
               </span>
             </div>
           </div>
@@ -351,17 +339,15 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           {cartItems.length === 0 ? (
             <div className="py-20 text-center flex flex-col items-center justify-center text-[#6B7280]">
               <ShoppingBag className="w-16 h-16 stroke-1 text-gray-300 mb-3" />
-              <p className="font-bold text-[#1F2328]">{isAr ? 'سلتك فارغة حالياً' : 'Your cart is currently empty'}</p>
+              <p className="font-bold text-[#1F2328]">{t.cartEmpty}</p>
               <p className="text-xs mt-1 max-w-xs">
-                {isAr 
-                  ? 'تصفح الكتالوج الموحد وقارن عروض الموردين لإضافة بضائع الجملة لمتجرك' 
-                  : 'Browse unified catalog and compare supplier offers to restock your store'}
+                {t.cartEmptySubtext}
               </p>
               <button
                 onClick={onClose}
                 className="mt-4 px-4 py-2 bg-[#00A046] text-white rounded-lg text-xs font-semibold hover:bg-[#008a3c] cursor-pointer"
               >
-                {isAr ? 'تصفح المنتجات' : 'Browse Products'}
+                {t.cartBrowseProductsBtn}
               </button>
             </div>
           ) : (
@@ -370,11 +356,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <div className="bg-emerald-50 border border-[#00A046]/20 rounded-xl p-3 flex items-start gap-2.5 text-xs text-[#00A046]">
                 <Truck className="w-4 h-4 shrink-0 mt-0.5" />
                 <div>
-                  <span className="font-bold">{isAr ? 'نظام التقسيم الذكي للموردين:' : 'Smart Supplier Auto-Split:'}</span>
+                  <span className="font-bold">{t.cartSmartSplitTitle}</span>
                   <p className="mt-0.5 text-emerald-800 leading-relaxed">
-                    {isAr
-                      ? <>تم تقسيم سلتك إلى <strong>{supplierGroups.length} طلبيات فرعية</strong> مستقلة. سيصل كل طلب بسيارة التوزيع الخاصة بالمورد مع وصل تسليم وحساب ائتماني منفصل.</>
-                      : <>Your cart is partitioned into <strong>{supplierGroups.length} supplier orders</strong>. Each order is dispatched with supplier's van, invoice, and separate credit terms.</>}
+                    {t.cartSmartSplitPrefix}
+                    <strong>{t.cartSmartSplitCount(supplierGroups.length)}</strong>
+                    {t.cartSmartSplitSuffix}
                   </p>
                 </div>
               </div>
@@ -424,9 +410,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                       <div className="flex items-start gap-2">
                         <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B91C1C]" />
                         <span>
-                          {isAr
-                            ? 'لا يوجد حساب ائتماني لديك مع هذا المورد. اختر الدفع عند الاستلام أو اطلب فتح حساب'
-                            : 'You do not have a credit account with this supplier. Choose cash on delivery or request an account.'}
+                          {t.cartMissingCreditSupplierNotice}
                         </span>
                       </div>
                       <div className="flex flex-wrap items-center gap-2">
@@ -438,14 +422,14 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           }}
                           className="shrink-0 px-2.5 py-1 rounded-lg bg-white border border-red-200 text-red-700 font-bold text-[11px] hover:bg-red-100 transition cursor-pointer"
                         >
-                          {isAr ? 'الدفع عند الاستلام' : 'Cash on Delivery'}
+                          {t.cartCashOnDeliveryBtn}
                         </button>
                         <button
                           type="button"
                           onClick={() => handleRemoveSupplierItems(group.supplierId)}
                           className="shrink-0 px-2.5 py-1 rounded-lg bg-white border border-red-200 text-red-700 font-bold text-[11px] hover:bg-red-100 transition cursor-pointer"
                         >
-                          {isAr ? 'إزالة منتجات هذا المورد' : "Remove this supplier's items"}
+                          {t.cartRemoveSupplierItemsBtn}
                         </button>
                       </div>
                     </div>
@@ -470,9 +454,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                         <div className="px-3.5 py-2.5 bg-emerald-50 border-b border-emerald-200 text-emerald-800 text-xs flex items-center gap-2">
                           <CheckCircle2 className="w-4 h-4 shrink-0 text-[#00A046]" />
                           <span>
-                            {isAr
-                              ? `تم الوصول إلى الحد الأدنى للطلب (${formatCurrency(orderSummary.minOrderValueIQD, currency, language)})`
-                              : `Minimum order reached (${formatCurrency(orderSummary.minOrderValueIQD, currency, language)})`}
+                            {t.cartMinOrderReached(formatCurrency(orderSummary.minOrderValueIQD, currency, language))}
                           </span>
                         </div>
                       );
@@ -516,7 +498,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                           <button
                             onClick={() => onRemoveItem(item.offer.id)}
                             className="p-1 text-gray-400 hover:text-red-600 transition"
-                            title="حذف"
+                            title={t.delete}
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -529,10 +511,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   <div className="bg-[#F7F8FA] px-3.5 py-1.5 border-t border-[#E5E7EB] text-[11px] text-[#6B7280] flex items-center justify-between">
                     <span>
                       {group.allowsCredit 
-                        ? `مؤهل للدفع الآجل (حتى ${group.maxCreditDays} يوم)`
-                        : 'هذا المورد يقبل الدفع النقدي فقط'}
+                        ? t.cartCreditEligibleDays(group.maxCreditDays)
+                        : t.cartCashOnlySupplier}
                     </span>
-                    <span className="text-gray-500">{group.items.length} أصناف</span>
+                    <span className="text-gray-500">{t.cartSupplierItemsCount(group.items.length)}</span>
                   </div>
 
                 </div>
@@ -541,7 +523,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
               {/* Payment Methods Section */}
               <div className="border border-[#E5E7EB] rounded-xl p-4 bg-white">
-                <h3 className="font-bold text-xs text-[#1F2328] mb-3">اختر طريقة السداد:</h3>
+                <h3 className="font-bold text-xs text-[#1F2328] mb-3">{t.cartSelectPaymentTitle}</h3>
                 
                 <div className="grid grid-cols-2 gap-2 text-xs">
                   
@@ -560,8 +542,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   >
                     <CalendarClock className="w-4 h-4 text-[#00A046] shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-bold">آجل (ائتمان الموردين)</div>
-                      <div className="text-[10px] text-[#6B7280] font-normal mt-0.5">سداد حسب فترة التوريد 30-45 يوم</div>
+                      <div className="font-bold">{t.cartPayCreditTitle}</div>
+                      <div className="text-[10px] text-[#6B7280] font-normal mt-0.5">{t.cartPayCreditDesc}</div>
                     </div>
                   </button>
 
@@ -580,8 +562,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   >
                     <Banknote className="w-4 h-4 text-[#00A046] shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-bold">نقداً عند الاستلام</div>
-                      <div className="text-[10px] text-[#6B7280] font-normal mt-0.5">تسليم الكاش لسائق الفان</div>
+                      <div className="font-bold">{t.cartPayCodTitle}</div>
+                      <div className="text-[10px] text-[#6B7280] font-normal mt-0.5">{t.cartPayCodDesc}</div>
                     </div>
                   </button>
 
@@ -600,8 +582,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   >
                     <Wallet className="w-4 h-4 text-[#00A046] shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-bold">محفظة المتجر</div>
-                      <div className="text-[10px] text-[#6B7280] font-normal mt-0.5">رصيد متاح: 1,850,000 د.ع</div>
+                      <div className="font-bold">{t.cartPayWalletTitle}</div>
+                      <div className="text-[10px] text-[#6B7280] font-normal mt-0.5">{t.cartPayWalletDesc}</div>
                     </div>
                   </button>
 
@@ -620,8 +602,8 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                   >
                     <CreditCard className="w-4 h-4 text-[#00A046] shrink-0 mt-0.5" />
                     <div>
-                      <div className="font-bold">دفع إلكتروني</div>
-                      <div className="text-[10px] text-[#6B7280] font-normal mt-0.5">زين كاش / فاست باي / كي كارد</div>
+                      <div className="font-bold">{t.cartPayOnlineTitle}</div>
+                      <div className="text-[10px] text-[#6B7280] font-normal mt-0.5">{t.cartPayOnlineDesc}</div>
                     </div>
                   </button>
 
@@ -629,12 +611,12 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
 
                 {/* Delivery Notes */}
                 <div className="mt-3">
-                  <label className="text-[11px] text-[#6B7280] block mb-1">ملاحظات التوصيل والتوقيت المفضل:</label>
+                  <label className="text-[11px] text-[#6B7280] block mb-1">{t.cartNotesLabel}</label>
                   <input
                     type="text"
                     value={notes}
                     onChange={(e) => setNotes(e.target.value)}
-                    placeholder="مثال: يرجى التوصيل قبل صلاة الظهر أو الاتصال بالهاتف..."
+                    placeholder={t.cartNotesPlaceholder}
                     className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-lg px-3 py-1.5 text-xs text-[#1F2328] focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#00A046]"
                   />
                 </div>
@@ -650,9 +632,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
           <div className="p-4 border-t border-[#E5E7EB] bg-[#F7F8FA] space-y-3 font-brand">
             <div className="flex items-center justify-between text-xs text-[#6B7280]">
               <span>
-                {isAr 
-                  ? `إجمالي الطلبيات المقسمة (${supplierGroups.length} موردين):` 
-                  : `Total Split Orders (${supplierGroups.length} suppliers):`}
+                {t.cartTotalSplitOrders(supplierGroups.length)}
               </span>
               <span className="text-xl font-black text-[#00A046] font-mono">
                 {formatCurrency(totalAmountIQD, currency, language)}
@@ -677,9 +657,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B91C1C]" />
                 <span>
-                  {isAr
-                    ? 'تم تعطيل إتمام الطلب: يوجد مورد في السلة لا يوجد حساب ائتماني لديك معه للدفع الآجل.'
-                    : 'Checkout disabled: at least one supplier in your cart has no credit account for credit payment.'}
+                  {t.cartCheckoutDisabledCredit}
                 </span>
               </div>
             )}
@@ -688,7 +666,7 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               <div className="p-2.5 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2">
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#B91C1C]" />
                 <div>
-                  <span className="font-bold">{isAr ? 'تعذر إتمام الطلب:' : 'Checkout failed:'}</span>
+                  <span className="font-bold">{t.cartCheckoutFailedLabel}</span>
                   <p className="mt-0.5">{errorMessage}</p>
                 </div>
               </div>
@@ -701,13 +679,11 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
               className="w-full py-3 px-4 rounded-xl bg-[#00A046] text-white font-bold text-sm hover:bg-[#008a3c] disabled:bg-gray-400 disabled:cursor-not-allowed transition shadow-sm flex items-center justify-center gap-2 cursor-pointer"
             >
               {isSubmitting ? (
-                <span>{isAr ? 'جارٍ المعالجة والتحقق من الأرصدة...' : 'Processing & Verifying Balances...'}</span>
+                <span>{t.cartProcessingBtn}</span>
               ) : (
                 <>
                   <span>
-                    {isAr 
-                      ? `تأكيد وإرسال طلبيات الجملة (${supplierGroups.length})` 
-                      : `Confirm & Submit Wholesale Orders (${supplierGroups.length})`}
+                    {t.cartConfirmSubmitBtn(supplierGroups.length)}
                   </span>
                   <ArrowRight className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
                 </>

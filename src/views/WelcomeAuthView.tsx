@@ -30,7 +30,19 @@ import {
 } from 'lucide-react';
 import { Role, Language, SellerBusinessType } from '../types/index.ts';
 import { SELLER_BUSINESS_TYPES, getSellerBusinessTypeLabel, translations } from '../utils/translations.ts';
+import { DEMO_ROLE_ACCOUNTS } from '../data/demoAccounts.ts';
 import { PartnerRegistrationView } from './PartnerRegistrationView.tsx';
+
+const ROLE_ICON_MAP: Record<Role, React.ComponentType<{ className?: string }>> = {
+  store: Store,
+  cashier: UserCheck,
+  accountant: UserCheck,
+  supplier: Building2,
+  driver: Truck,
+  customer: ShoppingBag,
+  admin: FileCode2,
+  delivery_partner: Truck
+};
 
 interface WelcomeAuthViewProps {
   onLoginAsRole: (role: Role, userProfile: UserSession, authToken?: string) => void;
@@ -65,7 +77,7 @@ export const WelcomeAuthView: React.FC<WelcomeAuthViewProps> = ({
   const [showCustomAuth, setShowCustomAuth] = useState(false);
   const [authMode, setAuthMode] = useState<'login' | 'register'>('login');
   const [selectedRole, setSelectedRole] = useState<Role>('store');
-  const [phoneNumber, setPhoneNumber] = useState('0771 555 8899');
+  const [phoneNumber, setPhoneNumber] = useState(DEMO_ROLE_ACCOUNTS[0].phone);
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   
@@ -77,209 +89,16 @@ export const WelcomeAuthView: React.FC<WelcomeAuthViewProps> = ({
   const [authError, setAuthError] = useState<string | null>(null);
   const [isSubmittingAuth, setIsSubmittingAuth] = useState(false);
 
-  // Unified list of commercial roles - each presented ONCE without duplication
-  const unifiedRoles = [
-    {
-      role: 'store' as Role,
-      title: 'تاجر تجزئة / سوبرماركت',
-      englishTitle: 'Store Retailer / Supermarket',
-      badge: 'المشتري (Buyer)',
-      englishBadge: 'Verified Buyer',
-      badgeColor: 'bg-emerald-100 text-[#00A046]',
-      entityName: isAr ? 'سوبرماركت المنصور المركزي' : 'Al-Mansoor Central Supermarket',
-      personName: isAr ? 'عمار خضير الدوري' : 'Ammar Khudair Al-Douri',
-      city: isAr ? 'بغداد - حي المنصور' : 'Baghdad - Mansoor District',
-      phone: '0771 555 8899',
-      pass: 'mansoor2026',
-      financialInfo: isAr ? 'محفظة: 1,850,000 د.ع • ائتمان: 23,000,000 د.ع' : 'Wallet: 1,850k IQD • Credit: 23M IQD',
-      description: isAr 
-        ? 'شراء بضاعة الجملة من الموردين، مقارنة الأسعار لحظياً، كاشير المحل الداخلي، وإدارة المتجر الإلكتروني للزبائن.'
-        : 'Buy wholesale from suppliers, compare barcode prices, in-store POS, and public B2C grocery store.',
-      icon: Store,
-      accentColor: 'text-[#00A046]',
-      bgAccent: 'bg-emerald-50',
-      borderAccent: 'border-emerald-300',
-      features: [
-        'مقارنة أسعار عدة موردين لكل باركود',
-        'تقسيم السلة تلقائياً حسب الموردين',
-        'إدارة المتجر الإلكتروني والعروض للزبائن',
-        'مستشار مالي ذكي بالذكاء الاصطناعي (Gemini)'
-      ],
-      englishFeatures: [
-        'Compare wholesale prices per barcode',
-        'Auto-split orders among suppliers',
-        'Storefront B2C marketing & deals',
-        'AI Financial Advisor (Gemini)'
-      ],
-      entityId: 'store_almansoor'
-    },
-    {
-      role: 'cashier' as Role,
-      title: 'موظف الكاشير / أمين الصندوق',
-      englishTitle: 'Store Cashier Employee',
-      badge: 'كاشير مقيد (POS Only)',
-      englishBadge: 'Restricted Cashier',
-      badgeColor: 'bg-teal-100 text-teal-900',
-      entityName: isAr ? 'سوبرماركت المنصور المركزي' : 'Al-Mansoor Central Supermarket',
-      personName: isAr ? 'سيف الدين قاسم' : 'Saif Al-Deen Qasim',
-      city: isAr ? 'بغداد - حي المنصور' : 'Baghdad - Mansoor District',
-      phone: '0771 555 0001',
-      pass: 'cashier2026',
-      financialInfo: isAr ? 'صلاحية بيع فقط • محجوب عن الجملة والائتمان' : 'POS Sales Only • No Wholesale/Credit',
-      description: isAr
-        ? 'حساب مخصص لموظف الصندوق: البيع المباشر ومسح الباركود ومراقبة الرفوف، مع حجب تام لسوق الجملة وأسعار الشراء والائتمان.'
-        : 'Dedicated employee access: retail POS checkout & shelf counts only, with wholesale prices, profits & credit hidden.',
-      icon: UserCheck,
-      accentColor: 'text-teal-700',
-      bgAccent: 'bg-teal-50',
-      borderAccent: 'border-teal-300',
-      features: [
-        'وصول حصري لشاشة كاشير البيع المباشر (POS)',
-        'حجب تام لسوق الجملة وأسعار الشراء والأرباح',
-        'حجب رصيد الائتمان ودفاتر الموردين وإدارة المتجر'
-      ],
-      englishFeatures: [
-        'POS cashier & barcode checkout only',
-        'Wholesale catalog, cost prices & profits hidden',
-        'Credit limits & supplier ledgers blocked'
-      ],
-      entityId: 'store_almansoor'
-    },
-    {
-      role: 'supplier' as Role,
-      title: 'شركة ومورد جملة غذائية',
-      englishTitle: 'Wholesale Food Supplier',
-      badge: 'المورّد (Supplier)',
-      englishBadge: 'Master Supplier',
-      badgeColor: 'bg-blue-100 text-blue-800',
-      entityName: isAr ? 'شركة الرافدين للتجارة والأغذية' : 'Al-Rafidain General Trading Co.',
-      personName: isAr ? 'الحاج جاسم الربيعي' : 'Haj Jasim Al-Rubaie',
-      city: isAr ? 'بغداد - حي الشورجة التجاري' : 'Baghdad - Shorja Market',
-      phone: '0770 123 4567',
-      pass: 'rafidain2026',
-      financialInfo: isAr ? '42 خط ائتماني للمتاجر • 8 فانات توزيع' : '42 credit lines • 8 active vans',
-      description: isAr
-        ? 'إدارة أسعار الجملة، استقبال طلبيات السوبرماركتات، دفاتر الأستاذ التراكمية، ومتابعة فانات التوزيع.'
-        : 'Manage wholesale prices, orders, immutable append-only ledger, debt aging, and van fleet.',
-      icon: Building2,
-      accentColor: 'text-blue-700',
-      bgAccent: 'bg-blue-50',
-      borderAccent: 'border-blue-300',
-      features: [
-        'دفتر أستاذ مالي تراكمي (Append-Only)',
-        'تحليل أعمار الديون (Aging 0-30, 31-60, 61+)',
-        'قيود عكسية لتصحيح الأخطاء دون مسح السجل',
-        'إدارة أسطول فانات التوزيع والمناديب'
-      ],
-      englishFeatures: [
-        'Immutable append-only financial ledger',
-        'Debt aging & credit limits',
-        'Reversing offset entries for corrections',
-        'Dispatch van fleet & field reps'
-      ],
-      entityId: 'supp_rafidain'
-    },
-    {
-      role: 'driver' as Role,
-      title: 'مندوب توزيع وسائق فان',
-      englishTitle: 'Distribution Van Driver',
-      badge: 'الموزّع (Van POS)',
-      englishBadge: 'Mobile Van POS',
-      badgeColor: 'bg-amber-100 text-amber-900',
-      entityName: isAr ? 'فان رقم 1 - تويوتا هايس تبريد' : 'Van #1 - Toyota HiAce',
-      personName: isAr ? 'أحمد كاظم البغدادي' : 'Ahmed Kazem Al-Baghdadi',
-      city: isAr ? 'قاطع الكرخ والمنصور' : 'Karkh & Mansoor District',
-      phone: '0772 888 1234',
-      pass: 'driver2026',
-      financialInfo: isAr ? 'كاش العهدة: 1,450,000 د.ع • مخزون: 175 كرتون' : 'Cash: 1,450k IQD • Stock: 175 boxes',
-      description: isAr
-        ? 'واجهة مخصصة للهاتف: بيع مباشر من الفان للمحلات، تسليم الطلبيات برمز PIN، وإغلاق الوردية.'
-        : 'Mobile-first driver mode: direct POS sales from van, deliver with 4-digit PIN, daily cash close.',
-      icon: Truck,
-      accentColor: 'text-amber-800',
-      bgAccent: 'bg-amber-50',
-      borderAccent: 'border-amber-300',
-      features: [
-        'يعمل أوفلاين دون إنترنت (Offline Sync)',
-        'بيع فوري مباشر من مخزون الفان',
-        'تأكيد استلام الطلبية برمز التحقق (PIN)',
-        'مطابقة صندوق الكاش واحتساب الفارق'
-      ],
-      englishFeatures: [
-        'Works offline without network',
-        'Direct mobile POS sales from van',
-        'Confirm deliveries with PIN',
-        'Daily shift close & drawer match'
-      ],
-      entityId: 'drv_1'
-    },
-    {
-      role: 'customer' as Role,
-      title: 'متجر الزبائن الإلكتروني (B2C)',
-      englishTitle: 'Retail Customer Storefront',
-      badge: 'الزبون (Consumer)',
-      englishBadge: 'Retail Customer',
-      badgeColor: 'bg-rose-100 text-rose-800',
-      entityName: isAr ? 'المتجر الإلكتروني لسوبرماركت المنصور' : 'Al-Mansoor Supermarket Online',
-      personName: isAr ? 'زبون محلي' : 'Local Consumer',
-      city: isAr ? 'حي المنصور - شارع 14 رمضان' : 'Al-Mansoor - 14 Ramadan St.',
-      phone: '0770 000 1122',
-      pass: 'customer2026',
-      financialInfo: isAr ? 'طلب فوري أونلاين • توصيل خلال 20 دقيقة' : 'Instant order • 20m delivery',
-      description: isAr
-        ? 'واجهة مفتوحة للزبائن لطلب المواد الغذائية المنزلية بالمفرد مع التوصيل السريع أو الاستلام الذاتي.'
-        : 'Public customer storefront for grocery ordering with express 20-min delivery or pickup.',
-      icon: ShoppingBag,
-      accentColor: 'text-rose-700',
-      bgAccent: 'bg-rose-50',
-      borderAccent: 'border-rose-300',
-      features: [
-        'تصفح منتجات المفرد بأسعار تنافسية',
-        'عروض وتخفيضات أسبوعية وبنرات متحركة',
-        'توصيل فوري لباب البيت خلال 20 دقيقة',
-        'الدفع نقداً عند الاستلام أو المحفظة'
-      ],
-      englishFeatures: [
-        'Shop single-unit retail groceries',
-        'Weekly deals & animated hero sliders',
-        'Express 20-minute doorstep delivery',
-        'Cash on delivery or wallet'
-      ],
-      entityId: 'store_almansoor'
-    },
-    {
-      role: 'admin' as Role,
-      title: 'إدارة المنصة ومطورو التطبيقات',
-      englishTitle: 'Platform Admin & API',
-      badge: 'الإدارة (Admin & API)',
-      englishBadge: 'REST OpenAPI 3.0',
-      badgeColor: 'bg-purple-100 text-purple-900',
-      entityName: isAr ? 'بوابة المطورين - REST OpenAPI' : 'Developer Portal - REST OpenAPI',
-      personName: isAr ? 'فريق تكامل الأنظمة و API' : 'Systems & API Team',
-      city: isAr ? 'بغداد - المقر الرئيسي' : 'Baghdad - HQ',
-      phone: 'admin@dalilalkhairat.iq',
-      pass: 'admin2026',
-      financialInfo: isAr ? 'مواصفة OpenAPI 3.0.3 • 9 مسارات نشطة' : 'OpenAPI 3.0.3 • 9 active routes',
-      description: isAr
-        ? 'لوحة التحكم المركزية ومستكشف واجهات برمجة التطبيقات (OpenAPI) الموثق لتطوير تطبيقات الموبايل.'
-        : 'Central control portal and interactive OpenAPI explorer for mobile app engineers.',
-      icon: FileCode2,
-      accentColor: 'text-purple-700',
-      bgAccent: 'bg-purple-50',
-      borderAccent: 'border-purple-300',
-      features: [
-        'توثيق REST API (OpenAPI 3.0) للموبايل',
-        'اختبار حي لمسارات الخادم واستجابات JSON',
-        'فصل كامل للمنطق المالي في الـ Backend'
-      ],
-      englishFeatures: [
-        'REST OpenAPI 3.0 specification for mobile',
-        'Interactive live endpoint tester',
-        'Backend financial separation'
-      ],
-      entityId: 'store_almansoor'
-    }
-  ];
+  // Unified list of commercial roles sourced from centralized demo accounts registry
+  const unifiedRoles = DEMO_ROLE_ACCOUNTS.map((acc) => ({
+    ...acc,
+    entityName: isAr ? acc.entityNameAr : acc.entityNameEn,
+    personName: isAr ? acc.personNameAr : acc.personNameEn,
+    city: isAr ? acc.cityAr : acc.cityEn,
+    financialInfo: isAr ? acc.financialInfoAr : acc.financialInfoEn,
+    description: isAr ? acc.descriptionAr : acc.descriptionEn,
+    icon: ROLE_ICON_MAP[acc.role]
+  }));
 
   // Direct 1-Click Login as that role persona
   const handleDirectLogin = (roleItem: typeof unifiedRoles[0]) => {
