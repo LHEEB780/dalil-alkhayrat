@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo, Suspense } from 'react';
 import {
   Truck,
+  Building2,
   Package,
   Wallet,
   UserCircle2,
@@ -176,11 +177,11 @@ const JOB_STATUS_LABELS: Record<DeliveryJobStatus, { ar: string; en: string; col
   accepted: { ar: 'مقبولة - توجه للمستودع', en: 'Accepted', color: 'bg-blue-50 text-blue-800 border-blue-200' },
   at_pickup: { ar: 'في مستودع المورد', en: 'At Warehouse', color: 'bg-amber-50 text-amber-800 border-amber-200' },
   picked_up: { ar: 'تم استلام الشحنة', en: 'Picked Up', color: 'bg-purple-50 text-purple-800 border-purple-200' },
-  in_transit: { ar: 'قيد التوصيل للمتجر', en: 'In Transit', color: 'bg-emerald-50 text-[#00A046] border-emerald-200' },
+  in_transit: { ar: 'قيد التوصيل للمتجر', en: 'In Transit', color: 'bg-[#EFF7F1] text-[#0B5D32] border-[#B7DFC4]' },
   at_dropoff: { ar: 'عند موقع المتجر', en: 'At Store', color: 'bg-teal-50 text-teal-800 border-teal-200' },
-  delivered: { ar: 'مكتملة التسليم', en: 'Delivered', color: 'bg-emerald-100 text-[#0B5D32] border-emerald-300' },
+  delivered: { ar: 'مكتملة التسليم', en: 'Delivered', color: 'bg-[#EBF4EE] text-[#0B5D32] border-[#B7DFC4]' },
   failed: { ar: 'تعذر التوصيل', en: 'Failed', color: 'bg-red-50 text-red-700 border-red-200' },
-  cancelled: { ar: 'ملغاة', en: 'Cancelled', color: 'bg-gray-100 text-gray-600 border-gray-200' }
+  cancelled: { ar: 'ملغاة', en: 'Cancelled', color: 'bg-[#F4F4EA] text-[#5F7164] border-[#DCE5DC]' }
 };
 
 const ACTIVE_JOB_STATUSES: DeliveryJobStatus[] = [
@@ -535,7 +536,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
       return (
         <span
           data-testid={`portal-job-fence-badge-${job.id}`}
-          className="text-[10px] font-black px-2 py-0.5 rounded-full bg-emerald-50 text-[#0B5D32] border border-emerald-200 inline-flex items-center gap-1"
+          className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#EFF7F1] text-[#0B5D32] border border-[#B7DFC4] inline-flex items-center gap-1"
         >
           <ShieldCheck className="w-3 h-3 shrink-0" />
           <span>
@@ -549,7 +550,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
       return (
         <span
           data-testid={`portal-job-fence-badge-${job.id}`}
-          className="text-[10px] font-black px-2 py-0.5 rounded-full bg-gray-100 text-gray-700 border border-gray-300 inline-flex items-center gap-1"
+          className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#F4F4EA] text-[#5F7164] border border-[#DCE5DC] inline-flex items-center gap-1"
         >
           <MapPin className="w-3 h-3 shrink-0" />
           <span>{t.partnerPortalLocationMissingBadge}</span>
@@ -592,41 +593,48 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
   // ================= LOGIN VIEW =================
   if (!sessionToken || !meData) {
     return (
-      <div className="min-h-screen bg-[#F7F8FA] font-brand flex flex-col justify-between p-4 sm:p-6">
-        <div className="max-w-lg w-full mx-auto space-y-5 pt-2">
+      <div className="min-h-screen bg-[#F4F4EA] text-[#142018] font-brand flex flex-col justify-between p-4 sm:p-6">
+        <div className="max-w-lg w-full mx-auto space-y-4 pt-2">
           {/* Top controls */}
           <div className="flex items-center justify-between">
             <button
               type="button"
               onClick={onLogout}
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#1F2328] bg-white border border-[#E5E7EB] px-3 py-2 rounded-xl hover:bg-gray-50 cursor-pointer min-h-[40px]"
+              className="inline-flex items-center gap-1.5 text-xs font-black text-[#142018] bg-white border border-[#DCE5DC] hover:border-[#0B5D32] px-3.5 py-2 rounded-full cursor-pointer min-h-[40px] shadow-2xs"
             >
-              <BackArrow className="w-4 h-4 text-[#00A046]" />
+              <BackArrow className="w-4 h-4 text-[#0B5D32]" />
               <span>{t.partnerRegBackBtn}</span>
             </button>
 
             <button
               type="button"
               onClick={() => onLanguageChange(isAr ? 'en' : 'ar')}
-              className="inline-flex items-center gap-1.5 text-xs font-black text-[#1F2328] bg-white border border-[#E5E7EB] px-3 py-2 rounded-xl hover:bg-gray-50 cursor-pointer min-h-[40px]"
+              className="inline-flex items-center gap-1.5 text-xs font-black text-[#142018] bg-white border border-[#DCE5DC] hover:border-[#0B5D32] px-3.5 py-2 rounded-full cursor-pointer min-h-[40px] shadow-2xs"
             >
-              <Globe className="w-4 h-4 text-[#00A046]" />
+              <Globe className="w-4 h-4 text-[#0B5D32]" />
               <span>{isAr ? 'English' : 'عربي'}</span>
             </button>
           </div>
 
-          {/* Login Card */}
-          <div className="bg-white rounded-3xl border border-[#E5E7EB] p-5 sm:p-7 shadow-xs space-y-5">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-2xl bg-emerald-50 border border-emerald-200 flex items-center justify-center shrink-0">
-                <Truck className="w-6 h-6 text-[#00A046]" />
+          {/* Store-style Deep Green Portal Identity Banner */}
+          <div className="rounded-2xl bg-[#0B5D32] text-white p-4 shadow-xs flex items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <div className="w-11 h-11 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+                <Truck className="w-6 h-6 text-[#FFE600]" />
               </div>
-              <div>
-                <h1 className="text-lg sm:text-xl font-black text-[#1F2328]">{t.partnerPortalTitle}</h1>
-                <p className="text-xs text-[#6B7280] mt-0.5">{t.partnerPortalSubtitle}</p>
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-lg font-black text-white leading-tight">
+                  {t.partnerPortalTitle}
+                </h1>
+                <p className="text-xs text-[#A7F3D0] mt-0.5 leading-relaxed">
+                  {t.partnerPortalSubtitle}
+                </p>
               </div>
             </div>
+          </div>
 
+          {/* Login Card */}
+          <div className="bg-white rounded-2xl border border-[#DCE5DC] p-5 sm:p-6 shadow-xs space-y-5">
             {loginError && (
               <div
                 data-testid="partner-portal-login-error"
@@ -639,7 +647,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
             <form onSubmit={handleLoginForm} className="space-y-4">
               <div>
-                <label className="block text-xs font-bold text-[#1F2328] mb-1.5">
+                <label className="block text-xs font-bold text-[#4B6352] mb-1.5">
                   {isAr ? 'رقم الهاتف المسجل' : 'Registered Phone Number'}
                 </label>
                 <div className="relative">
@@ -650,14 +658,14 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                     onChange={(e) => setPhoneInput(e.target.value)}
                     placeholder="+964 780 100 2001"
                     data-testid="partner-portal-phone-input"
-                    className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-xl px-3.5 py-3 pr-9 text-sm font-mono text-[#1F2328] focus:bg-white focus:border-[#00A046] focus:outline-hidden"
+                    className="w-full bg-[#F4F4EA] border border-[#DCE5DC] rounded-xl px-3.5 py-3 pr-9 text-sm font-mono text-[#142018] focus:bg-white focus:border-[#0B5D32] focus:outline-hidden"
                   />
-                  <Phone className="w-4 h-4 text-gray-400 absolute right-3 top-3.5" />
+                  <Phone className="w-4 h-4 text-[#5F7164] absolute right-3 top-3.5" />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-bold text-[#1F2328] mb-1.5">
+                <label className="block text-xs font-bold text-[#4B6352] mb-1.5">
                   {isAr
                     ? 'رمز تسجيل الشريك أو رخصة سائق المنصة'
                     : 'Partner Registration Code / Driver License'}
@@ -670,9 +678,9 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                     onChange={(e) => setCodeInput(e.target.value)}
                     placeholder="DP-100101"
                     data-testid="partner-portal-code-input"
-                    className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-xl px-3.5 py-3 pr-9 text-sm font-mono uppercase text-[#1F2328] focus:bg-white focus:border-[#00A046] focus:outline-hidden"
+                    className="w-full bg-[#F4F4EA] border border-[#DCE5DC] rounded-xl px-3.5 py-3 pr-9 text-sm font-mono uppercase text-[#142018] focus:bg-white focus:border-[#0B5D32] focus:outline-hidden"
                   />
-                  <KeyRound className="w-4 h-4 text-gray-400 absolute right-3 top-3.5" />
+                  <KeyRound className="w-4 h-4 text-[#5F7164] absolute right-3 top-3.5" />
                 </div>
               </div>
 
@@ -680,9 +688,9 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 type="submit"
                 disabled={loginLoading}
                 data-testid="partner-portal-login-submit"
-                className="w-full min-h-[46px] rounded-xl bg-[#00A046] hover:bg-[#008A3C] text-white font-black text-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60"
+                className="w-full min-h-[46px] rounded-xl bg-[#0B5D32] hover:bg-[#084726] text-white font-black text-sm flex items-center justify-center gap-2 transition cursor-pointer disabled:opacity-60 shadow-xs"
               >
-                <LogIn className="w-4 h-4" />
+                <LogIn className="w-4 h-4 text-[#FFE600]" />
                 <span>
                   {loginLoading
                     ? isAr
@@ -695,63 +703,105 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               </button>
             </form>
 
-            {/* Quick demo helper accounts */}
-            <div className="pt-4 border-t border-[#E5E7EB] space-y-2.5">
-              <div className="text-[11px] font-black text-[#6B7280] uppercase">
+            {/* Quick demo helper accounts (Grouped Store-drawer list motif) */}
+            <div className="pt-4 border-t border-[#EFF3EE] space-y-2.5">
+              <div className="text-[11px] font-black text-[#5F7164]">
                 {isAr ? 'حسابات تجريبية جاهزة للدخول الفوري:' : 'Quick Demo Accounts:'}
               </div>
-              <div className="grid grid-cols-1 gap-2">
+              <div className="bg-white border border-[#DCE5DC] rounded-2xl divide-y divide-[#EFF3EE] overflow-hidden">
                 {[
                   {
-                    labelAr: 'شركة الفرات للنقل (شريك نجف نشط)',
-                    labelEn: 'Al-Furat Logistics (Active Najaf Partner)',
+                    nameAr: 'شركة الفرات اللوجستية',
+                    nameEn: 'Al-Furat Logistics Co.',
+                    roleBadgeAr: 'شركة نقل • النجف الأشرف',
+                    roleBadgeEn: 'Fleet Company • Najaf',
+                    badgeCls: 'bg-[#0B5D32] text-[#FFE600]',
+                    iconBgCls: 'bg-[#0B5D32] text-[#FFE600]',
+                    rowCls: 'bg-[#EFF7F1] hover:bg-[#EBF4EE]',
+                    icon: Building2,
                     phone: '+964 780 100 2001',
                     code: 'DP-100101',
                     testId: 'demo-partner-furat'
                   },
                   {
-                    labelAr: 'حيدر الجبوري (ناقل فردي - كربلاء)',
-                    labelEn: 'Haider Al-Jubouri (Karbala Individual)',
+                    nameAr: 'حيدر عبد الله الخفاجي',
+                    nameEn: 'Haider Al-Khafaji',
+                    roleBadgeAr: 'ناقل فردي • كربلاء المقدسة',
+                    roleBadgeEn: 'Individual Partner • Karbala',
+                    badgeCls: 'bg-[#EBF4EE] text-[#0B5D32] border border-[#B7DFC4]',
+                    iconBgCls: 'bg-[#EBF4EE] border border-[#DCE5DC] text-[#0B5D32]',
+                    rowCls: 'bg-white hover:bg-[#F4F4EA]',
+                    icon: UserCircle2,
                     phone: '+964 781 200 3002',
                     code: 'DP-100102',
                     testId: 'demo-partner-haider'
                   },
                   {
-                    labelAr: 'حسين علي النجفي (سائق أسطول المنصة - مبرد)',
-                    labelEn: 'Platform Fleet Driver (Najaf Refrigerated)',
+                    nameAr: 'عباس فاضل الموسوي',
+                    nameEn: 'Abbas Al-Mousawi',
+                    roleBadgeAr: 'سائق أسطول المنصة (مبرد) • النجف',
+                    roleBadgeEn: 'Platform Fleet (Refrigerated) • Najaf',
+                    badgeCls: 'bg-amber-50 text-amber-900 border border-amber-200',
+                    iconBgCls: 'bg-amber-50 border border-amber-200 text-amber-800',
+                    rowCls: 'bg-white hover:bg-[#F4F4EA]',
+                    icon: Snowflake,
                     phone: '+964 780 911 0001',
                     code: 'PLT-NJF-1101',
                     testId: 'demo-platform-driver'
                   }
-                ].map((demo) => (
-                  <button
-                    key={demo.code}
-                    type="button"
-                    data-testid={demo.testId}
-                    onClick={() => {
-                      setPhoneInput(demo.phone);
-                      setCodeInput(demo.code);
-                      submitLogin(demo.phone, demo.code);
-                    }}
-                    className="w-full text-start px-3.5 py-2.5 rounded-xl bg-[#F7F8FA] hover:bg-emerald-50 border border-[#E5E7EB] hover:border-emerald-300 transition flex items-center justify-between gap-2 cursor-pointer"
-                  >
-                    <div>
-                      <div className="text-xs font-black text-[#1F2328]">
-                        {isAr ? demo.labelAr : demo.labelEn}
+                ].map((demo) => {
+                  const DemoIcon = demo.icon;
+                  return (
+                    <button
+                      key={demo.code}
+                      type="button"
+                      data-testid={demo.testId}
+                      onClick={() => {
+                        setPhoneInput(demo.phone);
+                        setCodeInput(demo.code);
+                        submitLogin(demo.phone, demo.code);
+                      }}
+                      className={`w-full text-start px-3.5 py-3 transition flex items-center justify-between gap-2.5 cursor-pointer ${demo.rowCls}`}
+                    >
+                      <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                        <div
+                          className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 mt-0.5 ${demo.iconBgCls}`}
+                        >
+                          <DemoIcon className="w-4 h-4" />
+                        </div>
+                        <div className="min-w-0 flex-1 space-y-1">
+                          <div className="text-xs font-black text-[#142018] leading-snug">
+                            {isAr ? demo.nameAr : demo.nameEn}
+                          </div>
+                          <div>
+                            <span
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-black ${demo.badgeCls}`}
+                            >
+                              {isAr ? demo.roleBadgeAr : demo.roleBadgeEn}
+                            </span>
+                          </div>
+                          <div
+                            dir="ltr"
+                            className="flex items-center justify-end gap-1.5 flex-wrap text-[11px] font-mono text-[#5F7164]"
+                          >
+                            <span className="whitespace-nowrap">{demo.phone}</span>
+                            <span>•</span>
+                            <span className="whitespace-nowrap font-black text-[#0B5D32] bg-white border border-[#DCE5DC] px-1.5 py-0.5 rounded-md">
+                              {demo.code}
+                            </span>
+                          </div>
+                        </div>
                       </div>
-                      <div className="text-[11px] font-mono text-[#6B7280] mt-0.5">
-                        {demo.phone} • {demo.code}
-                      </div>
-                    </div>
-                    <LogIn className="w-4 h-4 text-[#00A046] shrink-0" />
-                  </button>
-                ))}
+                      <LogIn className="w-4 h-4 text-[#0B5D32] shrink-0" />
+                    </button>
+                  );
+                })}
               </div>
             </div>
           </div>
         </div>
 
-        <footer className="text-center text-[11px] text-[#6B7280] pt-4">
+        <footer className="text-center text-[11px] font-bold text-[#5F7164] pt-4">
           {isAr ? 'شبكة توصيل دليل الخيرات العراق' : 'Dalil Al-Khairat Iraq Delivery Network'}
         </footer>
       </div>
@@ -772,36 +822,60 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
   return (
     <div
-      className="min-h-screen bg-[#F7F8FA] font-brand flex flex-col pb-20 md:pb-8"
+      className="min-h-screen bg-[#F4F4EA] text-[#142018] font-brand flex flex-col pb-20 md:pb-8"
       data-testid="delivery-partner-portal"
     >
-      {/* Top Compact Sticky Header */}
-      <header className="sticky top-0 z-30 bg-white border-b border-[#E5E7EB] shadow-2xs">
+      {/* Top Compact Sticky Header (Store Canvas Motif) */}
+      <header className="sticky top-0 z-30 bg-[#F4F4EA]/95 backdrop-blur-xs border-b border-[#DCE5DC]">
         <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
-            <div className="w-9 h-9 rounded-xl bg-[#00A046] text-white flex items-center justify-center shrink-0">
-              <Truck className="w-5 h-5" />
+            <div className="w-9 h-9 rounded-xl bg-[#0B5D32] text-[#FFE600] flex items-center justify-center shrink-0">
+              {meData.mode === 'platform_driver' ? (
+                <Snowflake className="w-5 h-5" />
+              ) : meData.partner?.type === 'company' ? (
+                <Building2 className="w-5 h-5" />
+              ) : (
+                <Truck className="w-5 h-5" />
+              )}
             </div>
             <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black text-[#1F2328] truncate">
+              <div className="text-xs sm:text-sm font-black text-[#142018] truncate">
                 {accountTitle}
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-[#6B7280]">
-                <span className="truncate">
+              <div className="flex items-center gap-1.5 text-[11px] text-[#5F7164] flex-wrap">
+                <span dir="ltr" className="font-mono font-black text-[#142018] whitespace-nowrap">
                   {meData.mode === 'partner'
                     ? meData.partner?.registrationCode
                     : meData.driver?.licenseNo}
                 </span>
                 <span>•</span>
-                <span className="font-bold text-[#0B5D32]">
-                  {meData.mode === 'partner'
+                <span
+                  className={`font-black px-2 py-0.5 rounded-full text-[10px] ${
+                    meData.mode === 'platform_driver'
+                      ? 'bg-amber-50 text-amber-900 border border-amber-200'
+                      : 'bg-[#EFF7F1] text-[#0B5D32] border border-[#B7DFC4]'
+                  }`}
+                >
+                  {meData.mode === 'platform_driver'
                     ? isAr
-                      ? 'شريك توصيل'
-                      : 'Partner'
+                      ? 'سائق أسطول المنصة'
+                      : 'Platform Driver'
+                    : meData.partner?.type === 'company'
+                    ? isAr
+                      ? 'شركة توصيل'
+                      : 'Fleet Company'
                     : isAr
-                    ? 'سائق منصة'
-                    : 'Platform Driver'}
+                    ? 'ناقل فردي'
+                    : 'Individual Partner'}
                 </span>
+                {meData.partner?.city && (
+                  <>
+                    <span className="hidden sm:inline">•</span>
+                    <span className="hidden sm:inline text-[#5F7164] font-bold">
+                      {meData.partner.city}
+                    </span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -814,14 +888,14 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 disabled={actionBusyId === 'availability'}
                 onClick={handleToggleAvailability}
                 data-testid="partner-availability-toggle"
-                className={`px-2.5 py-1.5 rounded-xl text-[11px] font-black border flex items-center gap-1.5 cursor-pointer transition min-h-[36px] ${
+                className={`px-3 py-1.5 rounded-full text-[11px] font-black border flex items-center gap-1.5 cursor-pointer transition min-h-[36px] ${
                   isOnline
-                    ? 'bg-emerald-50 text-[#0B5D32] border-emerald-300'
-                    : 'bg-gray-100 text-gray-600 border-gray-300'
+                    ? 'bg-[#0B5D32] text-white border-[#0B5D32]'
+                    : 'bg-white text-[#5F7164] border-[#DCE5DC]'
                 }`}
               >
                 <span
-                  className={`w-2 h-2 rounded-full ${isOnline ? 'bg-[#00A046]' : 'bg-gray-400'}`}
+                  className={`w-2 h-2 rounded-full ${isOnline ? 'bg-[#FFE600]' : 'bg-[#78897C]'}`}
                 />
                 <span className="hidden sm:inline">
                   {isOnline ? t.partnerPortalOnline : t.partnerPortalOffline}
@@ -835,17 +909,17 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               onClick={loadAllPortalData}
               disabled={loadingData}
               title={isAr ? 'تحديث' : 'Refresh'}
-              className="p-2 rounded-xl border border-[#E5E7EB] bg-white hover:bg-gray-50 text-[#1F2328] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+              className="p-2 rounded-full border border-[#DCE5DC] bg-white hover:border-[#0B5D32] text-[#142018] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
             >
-              <RefreshCw className={`w-4 h-4 ${loadingData ? 'animate-spin text-[#00A046]' : ''}`} />
+              <RefreshCw className={`w-4 h-4 ${loadingData ? 'animate-spin text-[#0B5D32]' : ''}`} />
             </button>
 
             <button
               type="button"
               onClick={() => onLanguageChange(isAr ? 'en' : 'ar')}
-              className="px-2.5 py-1.5 rounded-xl border border-[#E5E7EB] bg-white hover:bg-gray-50 text-[11px] font-black text-[#1F2328] cursor-pointer min-h-[36px]"
+              className="px-3 py-1.5 rounded-full border border-[#DCE5DC] bg-white hover:border-[#0B5D32] text-[11px] font-black text-[#142018] cursor-pointer min-h-[36px]"
             >
-              {isAr ? 'EN' : 'ع'}
+              {isAr ? 'EN' : 'عربي'}
             </button>
 
             <button
@@ -861,17 +935,17 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               }}
               data-testid="partner-portal-logout-btn"
               title={t.partnerPortalLogoutBtn}
-              className="p-2 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 text-red-700 cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+              className="p-2 rounded-full border border-red-200 bg-white hover:bg-red-50 text-red-700 cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
             >
               <LogOut className="w-4 h-4" />
             </button>
           </div>
         </div>
 
-        {/* Desktop Tab Bar */}
-        <div className="hidden md:block border-t border-[#E5E7EB] bg-[#F8FAFC]">
+        {/* Desktop Segmented Tab Bar (Store Drawer Motif) */}
+        <div className="hidden md:block border-t border-[#DCE5DC] bg-[#F4F4EA]">
           <div className="max-w-6xl mx-auto px-6 flex items-center justify-between py-2 gap-4">
-            <nav className="flex items-center gap-2">
+            <nav className="bg-white border border-[#DCE5DC] rounded-2xl p-1 flex items-center gap-1 shadow-2xs">
               {[
                 {
                   id: 'available' as PortalTab,
@@ -903,18 +977,20 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                     key={tab.id}
                     type="button"
                     onClick={() => setActiveTab(tab.id)}
-                    className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition cursor-pointer ${
+                    className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 transition cursor-pointer whitespace-nowrap ${
                       active
-                        ? 'bg-[#00A046] text-white shadow-2xs'
-                        : 'text-[#1F2328] hover:bg-white border border-transparent hover:border-[#E5E7EB]'
+                        ? 'bg-[#0B5D32] text-white shadow-2xs'
+                        : 'text-[#4B6352] hover:bg-[#EFF7F1] hover:text-[#142018]'
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
+                    <Icon className={`w-4 h-4 ${active ? 'text-[#FFE600]' : ''}`} />
                     <span>{tab.label}</span>
                     {typeof tab.count === 'number' && (
                       <span
-                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-black ${
-                          active ? 'bg-white/20 text-white' : 'bg-emerald-100 text-[#0B5D32]'
+                        className={`px-1.5 py-0.5 rounded-full text-[10px] font-black tabular-nums ${
+                          active
+                            ? 'bg-white/20 text-[#FFE600]'
+                            : 'bg-[#EFF7F1] text-[#0B5D32] border border-[#B7DFC4]'
                         }`}
                       >
                         {tab.count}
@@ -927,13 +1003,13 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
             {meData.drivers.length > 1 && (
               <div className="flex items-center gap-2 text-xs">
-                <span className="text-[#6B7280] font-bold">
+                <span className="text-[#5F7164] font-bold">
                   {isAr ? 'السائق النشط:' : 'Active Driver:'}
                 </span>
                 <select
                   value={selectedDriverId}
                   onChange={(e) => setSelectedDriverId(e.target.value)}
-                  className="bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 text-xs font-bold"
+                  className="bg-white border border-[#DCE5DC] rounded-xl px-2.5 py-1.5 text-xs font-bold text-[#142018] focus:border-[#0B5D32] focus:outline-hidden"
                 >
                   {meData.drivers.map((d) => (
                     <option key={d.id} value={d.id}>
@@ -954,7 +1030,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             data-testid="partner-portal-toast"
             className={`p-3.5 rounded-2xl border text-xs font-bold flex items-center justify-between gap-2 ${
               toast.type === 'success'
-                ? 'bg-emerald-50 border-emerald-300 text-[#0B5D32]'
+                ? 'bg-[#EFF7F1] border-[#B7DFC4] text-[#0B5D32]'
                 : 'bg-red-50 border-red-200 text-red-700'
             }`}
           >
@@ -971,14 +1047,14 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
         {/* Driver Switcher on mobile if company partner has > 1 driver */}
         {meData.drivers.length > 1 && (
-          <div className="md:hidden bg-white rounded-2xl border border-[#E5E7EB] p-3 flex items-center justify-between gap-2">
-            <span className="text-xs font-bold text-[#6B7280]">
+          <div className="md:hidden bg-white rounded-2xl border border-[#DCE5DC] p-3 flex items-center justify-between gap-2">
+            <span className="text-xs font-bold text-[#5F7164]">
               {isAr ? 'تحديد السائق:' : 'Driver:'}
             </span>
             <select
               value={selectedDriverId}
               onChange={(e) => setSelectedDriverId(e.target.value)}
-              className="flex-1 bg-[#F7F8FA] border border-[#E5E7EB] rounded-xl px-2.5 py-2 text-xs font-bold"
+              className="flex-1 bg-[#F4F4EA] border border-[#DCE5DC] rounded-xl px-2.5 py-2 text-xs font-bold text-[#142018]"
             >
               {meData.drivers.map((d) => (
                 <option key={d.id} value={d.id}>
@@ -993,17 +1069,17 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
         {!geoPromptDismissed && !driverCoords && (
           <div
             data-testid="portal-geo-consent-banner"
-            className="bg-white rounded-2xl border border-blue-200 p-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+            className="bg-white rounded-2xl border border-[#DCE5DC] p-3.5 shadow-2xs flex flex-col sm:flex-row sm:items-center justify-between gap-3"
           >
             <div className="flex items-start gap-2.5">
-              <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center shrink-0 mt-0.5">
+              <div className="w-9 h-9 rounded-xl bg-[#EBF4EE] border border-[#B7DFC4] text-[#0B5D32] flex items-center justify-center shrink-0 mt-0.5">
                 <LocateFixed className="w-4 h-4" />
               </div>
               <div>
-                <div className="text-xs font-black text-[#1F2328]">
+                <div className="text-xs font-black text-[#142018]">
                   {t.partnerPortalGeoConsentTitle}
                 </div>
-                <p className="text-[11px] text-[#6B7280] mt-0.5 leading-relaxed">
+                <p className="text-[11px] text-[#5F7164] mt-0.5 leading-relaxed">
                   {t.partnerPortalGeoConsentDesc}
                 </p>
               </div>
@@ -1013,7 +1089,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 type="button"
                 data-testid="portal-geo-later-btn"
                 onClick={dismissGeoPrompt}
-                className="px-3.5 py-2 rounded-xl border border-[#E5E7EB] bg-white hover:bg-gray-50 text-xs font-bold text-[#6B7280] cursor-pointer"
+                className="px-3.5 py-2 rounded-xl border border-[#DCE5DC] bg-white hover:bg-[#F4F4EA] text-xs font-bold text-[#5F7164] cursor-pointer"
               >
                 {t.partnerPortalGeoLaterBtn}
               </button>
@@ -1022,7 +1098,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 data-testid="portal-geo-allow-btn"
                 disabled={geoBusy}
                 onClick={requestBrowserGeolocation}
-                className="px-4 py-2 rounded-xl bg-[#00A046] hover:bg-[#008A3C] text-white text-xs font-black cursor-pointer disabled:opacity-60"
+                className="px-4 py-2 rounded-xl bg-[#0B5D32] hover:bg-[#084726] text-white text-xs font-black cursor-pointer disabled:opacity-60"
               >
                 {t.partnerPortalGeoAllowBtn}
               </button>
@@ -1036,7 +1112,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             data-testid="portal-local-geo-status"
             className={`rounded-2xl border px-3.5 py-2.5 text-xs font-bold flex items-center justify-between gap-2 flex-wrap ${
               localMatchingFences.length > 0
-                ? 'bg-emerald-50 border-emerald-200 text-[#0B5D32]'
+                ? 'bg-[#EFF7F1] border-[#B7DFC4] text-[#0B5D32]'
                 : 'bg-amber-50 border-amber-200 text-amber-800'
             }`}
           >
@@ -1067,13 +1143,13 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
         {geoErrorMsg && !driverCoords && (
           <div
             data-testid="portal-local-geo-fallback"
-            className="rounded-2xl border border-[#E5E7EB] bg-white px-3.5 py-2.5 text-[11px] font-bold text-[#6B7280] flex items-center justify-between gap-2"
+            className="rounded-2xl border border-[#DCE5DC] bg-white px-3.5 py-2.5 text-[11px] font-bold text-[#5F7164] flex items-center justify-between gap-2"
           >
             <span>{geoErrorMsg}</span>
             <button
               type="button"
               onClick={() => setGeoErrorMsg(null)}
-              className="text-gray-400 hover:text-gray-700 cursor-pointer"
+              className="text-[#5F7164] hover:text-[#142018] cursor-pointer"
             >
               ✕
             </button>
@@ -1085,24 +1161,24 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
               <div>
-                <h2 className="text-sm sm:text-base font-black text-[#1F2328]">
+                <h2 className="text-sm sm:text-base font-black text-[#142018]">
                   {t.partnerPortalTabAvailable} ({availableJobs.length})
                 </h2>
-                <span className="text-[11px] text-[#6B7280] font-bold">
+                <span className="text-[11px] text-[#5F7164] font-bold">
                   {isAr ? 'مفلترة حسب مناطق التغطية' : 'Filtered by coverage zones'}
                 </span>
               </div>
 
-              {/* List / Lazy Map Toggle */}
-              <div className="flex items-center gap-1 bg-white border border-[#E5E7EB] rounded-xl p-1 text-xs font-black">
+              {/* List / Lazy Map Segmented Toggle */}
+              <div className="flex items-center gap-1 bg-white border border-[#DCE5DC] rounded-2xl p-1 text-xs font-black">
                 <button
                   type="button"
                   data-testid="portal-available-view-list"
                   onClick={() => setAvailableViewMode('list')}
-                  className={`px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition ${
+                  className={`px-3 py-1.5 rounded-xl inline-flex items-center gap-1.5 cursor-pointer transition ${
                     availableViewMode === 'list'
-                      ? 'bg-[#00A046] text-white'
-                      : 'text-[#6B7280] hover:text-[#1F2328]'
+                      ? 'bg-[#0B5D32] text-white'
+                      : 'text-[#4B6352] hover:text-[#142018]'
                   }`}
                 >
                   <List className="w-3.5 h-3.5" />
@@ -1112,10 +1188,10 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                   type="button"
                   data-testid="portal-available-view-map"
                   onClick={() => setAvailableViewMode('map')}
-                  className={`px-3 py-1.5 rounded-lg inline-flex items-center gap-1.5 cursor-pointer transition ${
+                  className={`px-3 py-1.5 rounded-xl inline-flex items-center gap-1.5 cursor-pointer transition ${
                     availableViewMode === 'map'
-                      ? 'bg-[#00A046] text-white'
-                      : 'text-[#6B7280] hover:text-[#1F2328]'
+                      ? 'bg-[#0B5D32] text-white'
+                      : 'text-[#4B6352] hover:text-[#142018]'
                   }`}
                 >
                   <MapIcon className="w-3.5 h-3.5" />
@@ -1127,8 +1203,8 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             {availableViewMode === 'map' ? (
               <Suspense
                 fallback={
-                  <div className="w-full h-72 bg-white rounded-2xl border border-[#E5E7EB] flex items-center justify-center text-xs font-bold text-[#6B7280] gap-2">
-                    <RefreshCw className="w-4 h-4 animate-spin text-[#00A046]" />
+                  <div className="w-full h-72 bg-white rounded-2xl border border-[#DCE5DC] flex items-center justify-center text-xs font-bold text-[#5F7164] gap-2">
+                    <RefreshCw className="w-4 h-4 animate-spin text-[#0B5D32]" />
                     <span>{isAr ? 'جاري تحميل الخريطة...' : 'Loading map...'}</span>
                   </div>
                 }
@@ -1146,12 +1222,12 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 />
               </Suspense>
             ) : availableJobs.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-[#E5E7EB] p-8 text-center space-y-2">
-                <Package className="w-10 h-10 text-gray-300 mx-auto" />
-                <p className="text-sm font-black text-[#1F2328]">
+              <div className="bg-white rounded-2xl border border-[#DCE5DC] p-8 text-center space-y-2">
+                <Package className="w-10 h-10 text-[#B7DFC4] mx-auto" />
+                <p className="text-sm font-black text-[#142018]">
                   {t.partnerPortalNoJobsInRegion}
                 </p>
-                <p className="text-xs text-[#6B7280]">
+                <p className="text-xs text-[#5F7164]">
                   {isAr
                     ? 'تأكد من تفعيل حالة التوفر وستظهر هنا الطلبات المتاحة في نطاق سياجاتك الجغرافية فور اعتمادها.'
                     : 'Keep your availability online to receive newly approved jobs within your geofence coverage.'}
@@ -1178,18 +1254,18 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                       data-testid={`portal-available-job-${job.id}`}
                       className={`bg-white rounded-2xl border p-4 shadow-2xs space-y-3 flex flex-col justify-between transition ${
                         isHighlighted
-                          ? 'border-[#00A046] ring-2 ring-[#00A046]/25'
-                          : 'border-[#E5E7EB]'
+                          ? 'border-[#0B5D32] ring-2 ring-[#0B5D32]/25'
+                          : 'border-[#DCE5DC]'
                       }`}
                     >
                       <div className="space-y-3">
                         <div className="flex items-start justify-between gap-2">
                           <div>
                             <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-xs font-mono font-black text-[#1F2328]">
+                              <span className="text-xs font-mono font-black text-[#142018]">
                                 {job.id}
                               </span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-[#0B5D32] border border-emerald-200">
+                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EFF7F1] text-[#0B5D32] border border-[#B7DFC4]">
                                 {isAr ? job.zoneNameAr || job.governorateNameAr : job.zoneNameEn || job.governorateNameEn}
                               </span>
                               {renderFenceBadge(job)}
@@ -1203,43 +1279,43 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                                 </span>
                               )}
                             </div>
-                            <div className="text-[11px] text-[#6B7280] mt-1 font-mono">
+                            <div className="text-[11px] text-[#5F7164] mt-1 font-mono">
                               {isAr ? 'الطلب:' : 'Order:'} {job.subOrderId}
                             </div>
                           </div>
 
                           <div className="text-end shrink-0">
-                            <div className="text-[10px] text-[#6B7280] font-bold">
+                            <div className="text-[10px] text-[#5F7164] font-bold">
                               {isAr ? 'عائد التوصيل المقدر' : 'Est. Payout'}
                             </div>
-                            <div className="text-sm font-black text-[#00A046]">
+                            <div className="text-sm font-black text-[#0B5D32] tabular-nums">
                               {formatCurrency(job.estimatedPayoutIQD, currency, language)}
                             </div>
                           </div>
                         </div>
 
                         {/* Route summary */}
-                        <div className="bg-[#F8FAFC] rounded-xl border border-[#E5E7EB] p-3 space-y-2 text-xs">
+                        <div className="bg-[#F4F4EA] rounded-xl border border-[#DCE5DC] p-3 space-y-2 text-xs">
                           <div className="flex items-start gap-2">
-                            <MapPin className="w-3.5 h-3.5 text-blue-600 shrink-0 mt-0.5" />
+                            <MapPin className="w-3.5 h-3.5 text-blue-700 shrink-0 mt-0.5" />
                             <div>
-                              <span className="text-[#6B7280] font-bold">
+                              <span className="text-[#5F7164] font-bold">
                                 {isAr ? 'من المستودع: ' : 'Pickup: '}
                               </span>
-                              <span className="font-black text-[#1F2328]">{job.pickup.name}</span>
-                              <div className="text-[11px] text-[#6B7280]">
+                              <span className="font-black text-[#142018]">{job.pickup.name}</span>
+                              <div className="text-[11px] text-[#5F7164]">
                                 {job.pickup.city} — {job.pickup.address}
                               </div>
                             </div>
                           </div>
-                          <div className="flex items-start gap-2 pt-1.5 border-t border-dashed border-[#E5E7EB]">
-                            <MapPin className="w-3.5 h-3.5 text-[#00A046] shrink-0 mt-0.5" />
+                          <div className="flex items-start gap-2 pt-1.5 border-t border-dashed border-[#DCE5DC]">
+                            <MapPin className="w-3.5 h-3.5 text-[#0B5D32] shrink-0 mt-0.5" />
                             <div>
-                              <span className="text-[#6B7280] font-bold">
+                              <span className="text-[#5F7164] font-bold">
                                 {isAr ? 'إلى المتجر: ' : 'Dropoff: '}
                               </span>
-                              <span className="font-black text-[#1F2328]">{job.dropoff.name}</span>
-                              <div className="text-[11px] text-[#6B7280]">
+                              <span className="font-black text-[#142018]">{job.dropoff.name}</span>
+                              <div className="text-[11px] text-[#5F7164]">
                                 {job.dropoff.city} — {job.dropoff.address}
                               </div>
                             </div>
@@ -1248,25 +1324,25 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
                         {/* Specs strip */}
                         <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
-                          <div className="bg-[#F7F8FA] rounded-xl p-2 border border-[#E5E7EB]">
-                            <div className="text-[#6B7280] flex items-center justify-center gap-1">
+                          <div className="bg-[#F4F4EA] rounded-xl p-2 border border-[#DCE5DC]">
+                            <div className="text-[#5F7164] flex items-center justify-center gap-1">
                               <Boxes className="w-3 h-3" />
                               <span>{isAr ? 'الوحدات' : 'Units'}</span>
                             </div>
-                            <div className="font-black text-[#1F2328] mt-0.5">{job.totalUnits}</div>
+                            <div className="font-black text-[#142018] mt-0.5 tabular-nums">{job.totalUnits}</div>
                           </div>
-                          <div className="bg-[#F7F8FA] rounded-xl p-2 border border-[#E5E7EB]">
-                            <div className="text-[#6B7280] flex items-center justify-center gap-1">
+                          <div className="bg-[#F4F4EA] rounded-xl p-2 border border-[#DCE5DC]">
+                            <div className="text-[#5F7164] flex items-center justify-center gap-1">
                               <Snowflake className="w-3 h-3" />
                               <span>{isAr ? 'الحفظ' : 'Temp'}</span>
                             </div>
-                            <div className="font-black text-[#1F2328] mt-0.5 truncate">
+                            <div className="font-black text-[#142018] mt-0.5 truncate">
                               {tempLabel(job.requiredTemperature)}
                             </div>
                           </div>
-                          <div className="bg-[#F7F8FA] rounded-xl p-2 border border-[#E5E7EB]">
-                            <div className="text-[#6B7280]">{isAr ? 'قيمة الطلب' : 'Order Total'}</div>
-                            <div className="font-black text-[#1F2328] mt-0.5">
+                          <div className="bg-[#F4F4EA] rounded-xl p-2 border border-[#DCE5DC]">
+                            <div className="text-[#5F7164]">{isAr ? 'قيمة الطلب' : 'Order Total'}</div>
+                            <div className="font-black text-[#142018] mt-0.5 tabular-nums">
                               {formatCurrency(job.orderSubtotalIQD, currency, language)}
                             </div>
                           </div>
@@ -1283,7 +1359,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                                   [job.id]: e.target.value
                                 }))
                               }
-                              className="bg-[#F7F8FA] border border-[#E5E7EB] rounded-xl px-2.5 py-2 font-bold"
+                              className="bg-[#F4F4EA] border border-[#DCE5DC] rounded-xl px-2.5 py-2 font-bold text-[#142018]"
                             >
                               {meData.drivers.map((d) => (
                                 <option key={d.id} value={d.id}>
@@ -1299,7 +1375,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                                   [job.id]: e.target.value
                                 }))
                               }
-                              className="bg-[#F7F8FA] border border-[#E5E7EB] rounded-xl px-2.5 py-2 font-bold"
+                              className="bg-[#F4F4EA] border border-[#DCE5DC] rounded-xl px-2.5 py-2 font-bold text-[#142018]"
                             >
                               {meData.vehicles.map((v) => (
                                 <option key={v.id} value={v.id}>
@@ -1331,14 +1407,14 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                         )}
                       </div>
 
-                      <div className="flex items-center gap-2 pt-2 border-t border-[#E5E7EB]">
+                      <div className="flex items-center gap-2 pt-2 border-t border-[#EFF3EE]">
                         <a
                           href={buildMapsUrl(job)}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="min-h-[44px] px-3 rounded-xl border border-[#E5E7EB] bg-white hover:bg-gray-50 text-xs font-bold text-[#1F2328] flex items-center justify-center gap-1.5"
+                          className="min-h-[44px] px-3 rounded-xl border border-[#DCE5DC] bg-[#F4F4EA] hover:bg-[#EFF7F1] hover:border-[#0B5D32] text-xs font-bold text-[#142018] flex items-center justify-center gap-1.5"
                         >
-                          <Navigation className="w-4 h-4 text-blue-600" />
+                          <Navigation className="w-4 h-4 text-[#0B5D32]" />
                           <span>{isAr ? 'الخريطة' : 'Map'}</span>
                         </a>
                         <button
@@ -1346,7 +1422,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                           disabled={!job.canAccept || actionBusyId === job.id}
                           onClick={() => handleAcceptJob(job)}
                           data-testid={`portal-accept-job-${job.id}`}
-                          className="flex-1 min-h-[44px] rounded-xl bg-[#00A046] hover:bg-[#008A3C] disabled:bg-gray-200 disabled:text-gray-500 text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer transition"
+                          className="flex-1 min-h-[44px] rounded-xl bg-[#0B5D32] hover:bg-[#084726] disabled:bg-[#DCE5DC] disabled:text-[#5F7164] text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer transition"
                         >
                           <CheckCircle2 className="w-4 h-4" />
                           <span>
@@ -1370,15 +1446,15 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
         {activeTab === 'mine' && (
           <div className="space-y-3">
             <div className="flex items-center justify-between gap-2 flex-wrap">
-              <h2 className="text-sm sm:text-base font-black text-[#1F2328]">
+              <h2 className="text-sm sm:text-base font-black text-[#142018]">
                 {t.partnerPortalTabMine}
               </h2>
-              <div className="flex bg-white border border-[#E5E7EB] rounded-xl p-1 text-xs font-bold">
+              <div className="flex bg-white border border-[#DCE5DC] rounded-2xl p-1 text-xs font-black">
                 <button
                   type="button"
                   onClick={() => setMineFilter('active')}
-                  className={`px-3 py-1.5 rounded-lg cursor-pointer transition ${
-                    mineFilter === 'active' ? 'bg-[#00A046] text-white' : 'text-[#6B7280]'
+                  className={`px-3 py-1.5 rounded-xl cursor-pointer transition ${
+                    mineFilter === 'active' ? 'bg-[#0B5D32] text-white' : 'text-[#4B6352]'
                   }`}
                 >
                   {isAr ? `النشطة (${activeJobs.length})` : `Active (${activeJobs.length})`}
@@ -1386,8 +1462,8 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 <button
                   type="button"
                   onClick={() => setMineFilter('history')}
-                  className={`px-3 py-1.5 rounded-lg cursor-pointer transition ${
-                    mineFilter === 'history' ? 'bg-[#00A046] text-white' : 'text-[#6B7280]'
+                  className={`px-3 py-1.5 rounded-xl cursor-pointer transition ${
+                    mineFilter === 'history' ? 'bg-[#0B5D32] text-white' : 'text-[#4B6352]'
                   }`}
                 >
                   {isAr ? `السجل (${historyJobs.length})` : `History (${historyJobs.length})`}
@@ -1396,9 +1472,9 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             </div>
 
             {displayedMineJobs.length === 0 ? (
-              <div className="bg-white rounded-2xl border border-[#E5E7EB] p-8 text-center space-y-2">
-                <Truck className="w-10 h-10 text-gray-300 mx-auto" />
-                <p className="text-sm font-black text-[#1F2328]">
+              <div className="bg-white rounded-2xl border border-[#DCE5DC] p-8 text-center space-y-2">
+                <Truck className="w-10 h-10 text-[#B7DFC4] mx-auto" />
+                <p className="text-sm font-black text-[#142018]">
                   {mineFilter === 'active'
                     ? isAr
                       ? 'لا توجد مهام نشطة حالياً'
@@ -1420,13 +1496,13 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                     <div
                       key={job.id}
                       data-testid={`portal-my-job-${job.id}`}
-                      className="bg-white rounded-2xl border border-[#E5E7EB] p-4 shadow-2xs space-y-3.5"
+                      className="bg-white rounded-2xl border border-[#DCE5DC] p-4 shadow-2xs space-y-3.5"
                     >
                       {/* Header Row */}
                       <div className="flex items-start justify-between gap-2 flex-wrap">
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-mono font-black text-[#1F2328]">
+                            <span className="text-sm font-mono font-black text-[#142018]">
                               {job.id}
                             </span>
                             <span
@@ -1443,9 +1519,9 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                               </span>
                             )}
                           </div>
-                          <div className="text-xs text-[#6B7280] mt-1">
+                          <div className="text-xs text-[#5F7164] mt-1">
                             {isAr ? 'الطلب:' : 'Order:'}{' '}
-                            <span className="font-mono font-bold text-[#1F2328]">
+                            <span className="font-mono font-bold text-[#142018]">
                               {job.subOrderId}
                             </span>
                             {job.assignedDriverName && (
@@ -1464,10 +1540,10 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                         </div>
 
                         <div className="text-end">
-                          <div className="text-[10px] text-[#6B7280] font-bold">
+                          <div className="text-[10px] text-[#5F7164] font-bold">
                             {isAr ? 'العائد' : 'Payout'}
                           </div>
-                          <div className="text-sm font-black text-[#00A046]">
+                          <div className="text-sm font-black text-[#0B5D32] tabular-nums">
                             {formatCurrency(job.estimatedPayoutIQD, currency, language)}
                           </div>
                         </div>
@@ -1475,20 +1551,20 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
                       {/* Route Details + Direct Call / Maps */}
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5 text-xs">
-                        <div className="bg-[#F8FAFC] rounded-xl border border-[#E5E7EB] p-3 flex items-start justify-between gap-2">
+                        <div className="bg-[#F4F4EA] rounded-xl border border-[#DCE5DC] p-3 flex items-start justify-between gap-2">
                           <div>
                             <div className="text-[10px] font-black text-blue-700 uppercase">
                               {isAr ? '1. نقطة الاستلام (المورد)' : '1. Pickup Warehouse'}
                             </div>
-                            <div className="font-black text-[#1F2328] mt-0.5">{job.pickup.name}</div>
-                            <div className="text-[11px] text-[#6B7280]">
+                            <div className="font-black text-[#142018] mt-0.5">{job.pickup.name}</div>
+                            <div className="text-[11px] text-[#5F7164]">
                               {job.pickup.city} — {job.pickup.address}
                             </div>
                           </div>
                           {job.pickup.phone && (
                             <a
                               href={`tel:${job.pickup.phone}`}
-                              className="p-2 rounded-xl bg-white border border-[#E5E7EB] text-blue-600 hover:bg-blue-50 shrink-0"
+                              className="p-2 rounded-xl bg-white border border-[#DCE5DC] text-[#0B5D32] hover:bg-[#EFF7F1] shrink-0"
                               title={job.pickup.phone}
                             >
                               <Phone className="w-4 h-4" />
@@ -1496,20 +1572,20 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                           )}
                         </div>
 
-                        <div className="bg-[#F8FAFC] rounded-xl border border-[#E5E7EB] p-3 flex items-start justify-between gap-2">
+                        <div className="bg-[#F4F4EA] rounded-xl border border-[#DCE5DC] p-3 flex items-start justify-between gap-2">
                           <div>
-                            <div className="text-[10px] font-black text-[#00A046] uppercase">
+                            <div className="text-[10px] font-black text-[#0B5D32] uppercase">
                               {isAr ? '2. نقطة التسليم (المتجر)' : '2. Dropoff Store'}
                             </div>
-                            <div className="font-black text-[#1F2328] mt-0.5">{job.dropoff.name}</div>
-                            <div className="text-[11px] text-[#6B7280]">
+                            <div className="font-black text-[#142018] mt-0.5">{job.dropoff.name}</div>
+                            <div className="text-[11px] text-[#5F7164]">
                               {job.dropoff.city} — {job.dropoff.address}
                             </div>
                           </div>
                           {job.dropoff.phone && (
                             <a
                               href={`tel:${job.dropoff.phone}`}
-                              className="p-2 rounded-xl bg-white border border-[#E5E7EB] text-[#00A046] hover:bg-emerald-50 shrink-0"
+                              className="p-2 rounded-xl bg-white border border-[#DCE5DC] text-[#0B5D32] hover:bg-[#EFF7F1] shrink-0"
                               title={job.dropoff.phone}
                             >
                               <Phone className="w-4 h-4" />
@@ -1536,14 +1612,14 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
                       {/* Active Execution Controls */}
                       {isActive && (
-                        <div className="pt-2 border-t border-[#E5E7EB] space-y-2.5">
+                        <div className="pt-2 border-t border-[#EFF3EE] space-y-2.5">
                           {(job.status === 'assigned' || job.status === 'accepted') && (
                             <button
                               type="button"
                               disabled={actionBusyId === job.id}
                               onClick={() => handleJobStep(job, 'arrived-pickup')}
                               data-testid={`portal-step-arrived-pickup-${job.id}`}
-                              className="w-full min-h-[46px] rounded-xl bg-[#00A046] hover:bg-[#008A3C] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition"
+                              className="w-full min-h-[46px] rounded-xl bg-[#0B5D32] hover:bg-[#084726] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer transition"
                             >
                               <MapPin className="w-4 h-4" />
                               <span>
@@ -1573,7 +1649,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                                   }
                                   placeholder="••••"
                                   data-testid={`portal-pickup-pin-input-${job.id}`}
-                                  className="sm:w-40 min-h-[44px] bg-white border border-amber-300 rounded-xl px-4 text-center font-mono text-base font-black tracking-widest focus:border-[#00A046] focus:outline-hidden"
+                                  className="sm:w-40 min-h-[44px] bg-white border border-amber-300 rounded-xl px-4 text-center font-mono text-base font-black tracking-widest focus:border-[#0B5D32] focus:outline-hidden"
                                 />
                                 <button
                                   type="button"
@@ -1582,7 +1658,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                                     handleJobStep(job, 'pickup', { pickupPin: pinValue })
                                   }
                                   data-testid={`portal-step-pickup-${job.id}`}
-                                  className="flex-1 min-h-[44px] rounded-xl bg-[#00A046] hover:bg-[#008A3C] disabled:bg-gray-300 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                                  className="flex-1 min-h-[44px] rounded-xl bg-[#0B5D32] hover:bg-[#084726] disabled:bg-[#DCE5DC] disabled:text-[#5F7164] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
                                 >
                                   <CheckCircle2 className="w-4 h-4" />
                                   <span>{t.partnerPortalPickupBtn}</span>
@@ -1597,7 +1673,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                               disabled={actionBusyId === job.id}
                               onClick={() => handleJobStep(job, 'start')}
                               data-testid={`portal-step-start-${job.id}`}
-                              className="w-full min-h-[46px] rounded-xl bg-[#00A046] hover:bg-[#008A3C] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                              className="w-full min-h-[46px] rounded-xl bg-[#0B5D32] hover:bg-[#084726] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
                             >
                               <Truck className="w-4 h-4" />
                               <span>
@@ -1612,7 +1688,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                               disabled={actionBusyId === job.id}
                               onClick={() => handleJobStep(job, 'arrived-dropoff')}
                               data-testid={`portal-step-arrived-dropoff-${job.id}`}
-                              className="w-full min-h-[46px] rounded-xl bg-[#00A046] hover:bg-[#008A3C] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                              className="w-full min-h-[46px] rounded-xl bg-[#0B5D32] hover:bg-[#084726] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
                             >
                               <MapPin className="w-4 h-4" />
                               <span>
@@ -1622,7 +1698,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                           )}
 
                           {job.status === 'at_dropoff' && (
-                            <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 space-y-2.5">
+                            <div className="bg-[#EFF7F1] border border-[#B7DFC4] rounded-xl p-3 space-y-2.5">
                               <div className="text-xs font-black text-[#0B5D32]">
                                 {isAr
                                   ? 'أدخل رمز استلام التاجر (4 أرقام) لإتمام التسليم'
@@ -1642,7 +1718,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                                   }
                                   placeholder="••••"
                                   data-testid={`portal-delivery-pin-input-${job.id}`}
-                                  className="sm:w-40 min-h-[44px] bg-white border border-emerald-300 rounded-xl px-4 text-center font-mono text-base font-black tracking-widest focus:border-[#00A046] focus:outline-hidden"
+                                  className="sm:w-40 min-h-[44px] bg-white border border-[#B7DFC4] rounded-xl px-4 text-center font-mono text-base font-black tracking-widest focus:border-[#0B5D32] focus:outline-hidden"
                                 />
                                 <button
                                   type="button"
@@ -1651,7 +1727,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                                     handleJobStep(job, 'deliver', { deliveryPin: pinValue })
                                   }
                                   data-testid={`portal-step-deliver-${job.id}`}
-                                  className="flex-1 min-h-[44px] rounded-xl bg-[#00A046] hover:bg-[#008A3C] disabled:bg-gray-300 text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
+                                  className="flex-1 min-h-[44px] rounded-xl bg-[#0B5D32] hover:bg-[#084726] disabled:bg-[#DCE5DC] disabled:text-[#5F7164] text-white font-black text-xs sm:text-sm flex items-center justify-center gap-2 cursor-pointer"
                                 >
                                   <ShieldCheck className="w-4 h-4" />
                                   <span>{t.partnerPortalDeliverBtn}</span>
@@ -1667,16 +1743,16 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                                 href={buildMapsUrl(job)}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="min-h-[40px] px-3 rounded-xl border border-[#E5E7EB] bg-white hover:bg-gray-50 text-xs font-bold text-[#1F2328] inline-flex items-center gap-1.5"
+                                className="min-h-[40px] px-3 rounded-xl border border-[#DCE5DC] bg-[#F4F4EA] hover:bg-[#EFF7F1] text-xs font-bold text-[#142018] inline-flex items-center gap-1.5"
                               >
-                                <Navigation className="w-3.5 h-3.5 text-blue-600" />
+                                <Navigation className="w-3.5 h-3.5 text-[#0B5D32]" />
                                 <span>{t.partnerPortalMapsBtn}</span>
                               </a>
                               <button
                                 type="button"
                                 data-testid={`portal-job-show-on-map-${job.id}`}
                                 onClick={() => setMapModalConfig({ mode: 'single_job', job })}
-                                className="min-h-[40px] px-3 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-xs font-black text-[#0B5D32] inline-flex items-center gap-1.5 cursor-pointer"
+                                className="min-h-[40px] px-3 rounded-xl border border-[#B7DFC4] bg-[#EFF7F1] hover:bg-[#EBF4EE] text-xs font-black text-[#0B5D32] inline-flex items-center gap-1.5 cursor-pointer"
                               >
                                 <MapIcon className="w-3.5 h-3.5" />
                                 <span>{t.partnerPortalShowOnMapBtn}</span>
@@ -1707,7 +1783,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                           onClick={() =>
                             setExpandedJobIds((prev) => ({ ...prev, [job.id]: !prev[job.id] }))
                           }
-                          className="text-xs font-bold text-[#6B7280] hover:text-[#1F2328] inline-flex items-center gap-1 cursor-pointer"
+                          className="text-xs font-bold text-[#5F7164] hover:text-[#142018] inline-flex items-center gap-1 cursor-pointer"
                         >
                           {isExpanded ? (
                             <ChevronUp className="w-3.5 h-3.5" />
@@ -1722,17 +1798,17 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                         </button>
 
                         {isExpanded && (
-                          <div className="mt-2.5 pt-2.5 border-t border-dashed border-[#E5E7EB] grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+                          <div className="mt-2.5 pt-2.5 border-t border-dashed border-[#DCE5DC] grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
                             <div className="space-y-1.5">
-                              <div className="font-black text-[#1F2328]">
+                              <div className="font-black text-[#142018]">
                                 {isAr ? 'محتويات الشحنة:' : 'Shipment Contents:'}
                               </div>
                               {(job.itemsSummary || []).map((item, idx) => (
                                 <div
                                   key={idx}
-                                  className="flex items-center justify-between bg-[#F8FAFC] px-2.5 py-1.5 rounded-lg border border-[#E5E7EB]"
+                                  className="flex items-center justify-between bg-[#F4F4EA] px-2.5 py-1.5 rounded-lg border border-[#DCE5DC]"
                                 >
-                                  <span className="font-bold text-[#1F2328]">
+                                  <span className="font-bold text-[#142018]">
                                     {isAr ? item.productNameAr : item.productNameEn || item.productNameAr}
                                   </span>
                                   <span className="font-mono font-black text-[#0B5D32]">
@@ -1743,14 +1819,14 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                             </div>
 
                             <div className="space-y-1.5">
-                              <div className="font-black text-[#1F2328]">
+                              <div className="font-black text-[#142018]">
                                 {isAr ? 'التسلسل الزمني:' : 'Timeline:'}
                               </div>
                               {job.history.map((h, idx) => (
-                                <div key={idx} className="text-[11px] text-[#6B7280] flex items-start gap-1.5">
-                                  <Clock className="w-3 h-3 mt-0.5 shrink-0 text-[#00A046]" />
+                                <div key={idx} className="text-[11px] text-[#5F7164] flex items-start gap-1.5">
+                                  <Clock className="w-3 h-3 mt-0.5 shrink-0 text-[#0B5D32]" />
                                   <div>
-                                    <span className="font-bold text-[#1F2328]">{h.actorName}:</span>{' '}
+                                    <span className="font-bold text-[#142018]">{h.actorName}:</span>{' '}
                                     <span>{h.note || h.status}</span>
                                   </div>
                                 </div>
@@ -1770,56 +1846,57 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
         {/* ================= TAB 3: EARNINGS ================= */}
         {activeTab === 'earnings' && (
           <div className="space-y-4">
-            <h2 className="text-sm sm:text-base font-black text-[#1F2328]">
+            <h2 className="text-sm sm:text-base font-black text-[#142018]">
               {t.partnerPortalTabEarnings}
             </h2>
 
             {earnings && (
               <>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-                  <div className="bg-white rounded-2xl border border-[#E5E7EB] p-3.5 shadow-2xs">
-                    <div className="text-[11px] font-bold text-[#6B7280]">
+                  {/* Featured Dark Green Store-style Earnings Card */}
+                  <div className="rounded-2xl bg-[#0B5D32] text-white p-3.5 shadow-xs">
+                    <div className="text-[11px] font-bold text-[#A7F3D0]">
                       {isAr ? 'إجمالي الأرباح المقدرة' : 'Total Est. Earnings'}
                     </div>
-                    <div className="text-base sm:text-lg font-black text-[#00A046] mt-1">
+                    <div className="text-base sm:text-lg font-black text-[#FFE600] mt-1 tabular-nums">
                       {formatCurrency(earnings.totalEstimatedPayoutIQD, currency, language)}
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-2xl border border-[#E5E7EB] p-3.5 shadow-2xs">
-                    <div className="text-[11px] font-bold text-[#6B7280]">
+                  <div className="bg-white rounded-2xl border border-[#DCE5DC] p-3.5 shadow-2xs">
+                    <div className="text-[11px] font-bold text-[#5F7164]">
                       {isAr ? 'أرباح اليوم' : "Today's Payout"}
                     </div>
-                    <div className="text-base sm:text-lg font-black text-[#1F2328] mt-1">
+                    <div className="text-base sm:text-lg font-black text-[#142018] mt-1 tabular-nums">
                       {formatCurrency(earnings.todayPayoutIQD, currency, language)}
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-2xl border border-[#E5E7EB] p-3.5 shadow-2xs">
-                    <div className="text-[11px] font-bold text-[#6B7280]">
+                  <div className="bg-white rounded-2xl border border-[#DCE5DC] p-3.5 shadow-2xs">
+                    <div className="text-[11px] font-bold text-[#5F7164]">
                       {isAr ? 'المهام المكتملة' : 'Delivered Jobs'}
                     </div>
-                    <div className="text-base sm:text-lg font-black text-[#1F2328] mt-1">
+                    <div className="text-base sm:text-lg font-black text-[#142018] mt-1 tabular-nums">
                       {earnings.totalDeliveredCount}
                     </div>
                   </div>
 
-                  <div className="bg-white rounded-2xl border border-[#E5E7EB] p-3.5 shadow-2xs">
-                    <div className="text-[11px] font-bold text-[#6B7280]">
+                  <div className="bg-white rounded-2xl border border-[#DCE5DC] p-3.5 shadow-2xs">
+                    <div className="text-[11px] font-bold text-[#5F7164]">
                       {isAr ? 'عهدة الكاش (COD)' : 'COD Cash Custody'}
                     </div>
-                    <div className="text-base sm:text-lg font-black text-amber-700 mt-1">
+                    <div className="text-base sm:text-lg font-black text-amber-700 mt-1 tabular-nums">
                       {formatCurrency(earnings.cashOnHandIQD, currency, language)}
                     </div>
                   </div>
                 </div>
 
-                <div className="bg-white rounded-2xl border border-[#E5E7EB] p-4 space-y-3">
+                <div className="bg-white rounded-2xl border border-[#DCE5DC] p-4 space-y-3">
                   <div className="flex items-center justify-between flex-wrap gap-2">
-                    <h3 className="text-xs sm:text-sm font-black text-[#1F2328]">
+                    <h3 className="text-xs sm:text-sm font-black text-[#142018]">
                       {isAr ? 'المهام المسلمة مؤخراً' : 'Recently Completed Deliveries'}
                     </h3>
-                    <span className="text-[11px] font-bold text-[#6B7280]">
+                    <span className="text-[11px] font-bold text-[#5F7164]">
                       {isAr
                         ? `عمولة المنصة: ${earnings.commissionPercent}% • COD للشركاء: ${
                             earnings.codAllowedForPartners ? 'مفعل' : 'غير مفعل'
@@ -1831,26 +1908,26 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                   </div>
 
                   {earnings.recentJobs.length === 0 ? (
-                    <div className="text-xs text-[#6B7280] py-4 text-center">
+                    <div className="text-xs text-[#5F7164] py-4 text-center">
                       {isAr ? 'لا توجد مهام مكتملة بعد' : 'No completed deliveries yet'}
                     </div>
                   ) : (
-                    <div className="divide-y divide-[#E5E7EB]">
+                    <div className="divide-y divide-[#EFF3EE]">
                       {earnings.recentJobs.map((rj) => (
                         <div key={rj.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
                           <div>
-                            <div className="font-black text-[#1F2328]">
+                            <div className="font-black text-[#142018]">
                               {rj.pickupName} ← {rj.dropoffName}
                             </div>
-                            <div className="text-[11px] text-[#6B7280] font-mono">
+                            <div className="text-[11px] text-[#5F7164] font-mono">
                               {rj.id} • {rj.subOrderId} • {rj.dropoffCity}
                             </div>
                           </div>
                           <div className="text-end shrink-0">
-                            <div className="font-black text-[#00A046]">
+                            <div className="font-black text-[#0B5D32] tabular-nums">
                               {formatCurrency(rj.estimatedPayoutIQD, currency, language)}
                             </div>
-                            <div className="text-[10px] text-[#6B7280]">
+                            <div className="text-[10px] text-[#5F7164]">
                               {rj.paymentMethod === 'cod' ? 'COD' : isAr ? 'آجل' : 'Credit'}
                             </div>
                           </div>
@@ -1867,27 +1944,36 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
         {/* ================= TAB 4: ACCOUNT ================= */}
         {activeTab === 'account' && (
           <div className="space-y-4">
-            <h2 className="text-sm sm:text-base font-black text-[#1F2328]">
+            <h2 className="text-sm sm:text-base font-black text-[#142018]">
               {t.partnerPortalTabAccount}
             </h2>
 
             {meData.partner && (
-              <div className="bg-white rounded-2xl border border-[#E5E7EB] p-4 space-y-2.5 text-xs">
-                <div className="flex items-center justify-between">
-                  <div className="font-black text-sm text-[#1F2328]">{meData.partner.name}</div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-[#0B5D32] border border-emerald-200 font-black text-[11px]">
+              <div className="rounded-2xl bg-[#0B5D32] text-white p-4 space-y-2.5 text-xs shadow-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+                      <Truck className="w-5 h-5 text-[#FFE600]" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="font-black text-sm text-white truncate">
+                        {meData.partner.name}
+                      </div>
+                      <div className="text-[#A7F3D0] truncate">
+                        {meData.partner.governorateNameAr} — {meData.partner.city} •{' '}
+                        <span className="font-mono text-[#FFE600]">{meData.partner.registrationCode}</span>
+                      </div>
+                    </div>
+                  </div>
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-[#A7F3D0] border border-white/20 font-black text-[11px] shrink-0">
                     {meData.partner.accountStatus}
                   </span>
-                </div>
-                <div className="text-[#6B7280]">
-                  {meData.partner.governorateNameAr} — {meData.partner.city} •{' '}
-                  <span className="font-mono">{meData.partner.registrationCode}</span>
                 </div>
                 <div className="flex flex-wrap gap-1.5 pt-1">
                   {(meData.partner.serviceZoneNames || []).map((zn: any, i: number) => (
                     <span
                       key={i}
-                      className="px-2 py-0.5 rounded-lg bg-[#F7F8FA] border border-[#E5E7EB] text-[11px] font-bold"
+                      className="px-2.5 py-0.5 rounded-full bg-white/15 border border-white/20 text-[11px] font-bold text-white"
                     >
                       {isAr ? zn.nameAr : zn.nameEn}
                     </span>
@@ -1897,27 +1983,27 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             )}
 
             {/* Drivers Roster */}
-            <div className="bg-white rounded-2xl border border-[#E5E7EB] p-4 space-y-2.5">
-              <h3 className="text-xs sm:text-sm font-black text-[#1F2328]">
+            <div className="bg-white rounded-2xl border border-[#DCE5DC] p-4 space-y-2.5">
+              <h3 className="text-xs sm:text-sm font-black text-[#142018]">
                 {isAr ? `السائقون المرتبطون (${meData.drivers.length})` : `Drivers (${meData.drivers.length})`}
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {meData.drivers.map((d) => (
                   <div
                     key={d.id}
-                    className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] flex items-center justify-between gap-2 text-xs"
+                    className="p-3 rounded-xl bg-[#F4F4EA] border border-[#DCE5DC] flex items-center justify-between gap-2 text-xs"
                   >
                     <div>
-                      <div className="font-black text-[#1F2328]">{d.name}</div>
-                      <div className="text-[11px] text-[#6B7280] font-mono">
+                      <div className="font-black text-[#142018]">{d.name}</div>
+                      <div className="text-[11px] text-[#5F7164] font-mono">
                         {d.phone} • {d.licenseNo}
                       </div>
                     </div>
                     <span
                       className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
                         d.availability === 'offline'
-                          ? 'bg-gray-100 text-gray-600 border-gray-300'
-                          : 'bg-emerald-50 text-[#0B5D32] border-emerald-200'
+                          ? 'bg-white text-[#5F7164] border-[#DCE5DC]'
+                          : 'bg-[#EFF7F1] text-[#0B5D32] border-[#B7DFC4]'
                       }`}
                     >
                       {d.availability === 'offline' ? t.partnerPortalOffline : t.partnerPortalOnline}
@@ -1928,23 +2014,23 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             </div>
 
             {/* Vehicles Roster */}
-            <div className="bg-white rounded-2xl border border-[#E5E7EB] p-4 space-y-2.5">
-              <h3 className="text-xs sm:text-sm font-black text-[#1F2328]">
+            <div className="bg-white rounded-2xl border border-[#DCE5DC] p-4 space-y-2.5">
+              <h3 className="text-xs sm:text-sm font-black text-[#142018]">
                 {isAr ? `المركبات (${(meData.vehicles || []).length})` : `Vehicles (${(meData.vehicles || []).length})`}
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
                 {(meData.vehicles || []).map((v) => (
                   <div
                     key={v.id}
-                    className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-1 text-xs"
+                    className="p-3 rounded-xl bg-[#F4F4EA] border border-[#DCE5DC] space-y-1 text-xs"
                   >
                     <div className="flex items-center justify-between">
-                      <span className="font-mono font-black text-[#1F2328]">{v.plateNumber}</span>
-                      <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-50 text-blue-700">
+                      <span className="font-mono font-black text-[#142018]">{v.plateNumber}</span>
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#EFF7F1] text-[#0B5D32] border border-[#B7DFC4]">
                         {v.vehicleClass}
                       </span>
                     </div>
-                    <div className="text-[11px] text-[#6B7280]">
+                    <div className="text-[11px] text-[#5F7164]">
                       {v.makeModel || v.brandModel || '—'} • {v.capacityUnits} {isAr ? 'وحدة' : 'units'} •{' '}
                       {(v.temperatureSupport || v.supportedTemperatures || []).join(', ') || '—'}
                     </div>
@@ -1956,11 +2042,11 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             {/* My Work Zones (Geofences assigned to this partner / driver / vehicles) */}
             <div
               data-testid="portal-my-work-zones"
-              className="bg-white rounded-2xl border border-[#E5E7EB] p-4 space-y-3"
+              className="bg-white rounded-2xl border border-[#DCE5DC] p-4 space-y-3"
             >
               <div className="flex items-center justify-between gap-2">
-                <h3 className="text-xs sm:text-sm font-black text-[#1F2328] flex items-center gap-2">
-                  <Compass className="w-4 h-4 text-[#00A046]" />
+                <h3 className="text-xs sm:text-sm font-black text-[#142018] flex items-center gap-2">
+                  <Compass className="w-4 h-4 text-[#0B5D32]" />
                   <span>
                     {t.partnerPortalMyWorkZonesTitle} ({myFences.length})
                   </span>
@@ -1972,7 +2058,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                     onClick={() =>
                       setMapModalConfig({ mode: 'fences_overview', fenceId: myFences[0].id })
                     }
-                    className="px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-[11px] font-black text-[#0B5D32] inline-flex items-center gap-1 cursor-pointer"
+                    className="px-3 py-1.5 rounded-xl border border-[#B7DFC4] bg-[#EFF7F1] hover:bg-[#EBF4EE] text-[11px] font-black text-[#0B5D32] inline-flex items-center gap-1 cursor-pointer"
                   >
                     <MapIcon className="w-3.5 h-3.5" />
                     <span>{t.partnerPortalShowOnMapBtn}</span>
@@ -1983,10 +2069,10 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               {myFences.length === 0 ? (
                 <div
                   data-testid="portal-no-work-zones"
-                  className="p-5 rounded-xl bg-[#F8FAFC] border border-dashed border-[#E5E7EB] text-center space-y-1"
+                  className="p-5 rounded-xl bg-[#F4F4EA] border border-dashed border-[#DCE5DC] text-center space-y-1"
                 >
-                  <Compass className="w-7 h-7 text-gray-300 mx-auto" />
-                  <div className="text-xs font-black text-[#1F2328]">
+                  <Compass className="w-7 h-7 text-[#B7DFC4] mx-auto" />
+                  <div className="text-xs font-black text-[#142018]">
                     {t.partnerPortalNoWorkZones}
                   </div>
                 </div>
@@ -2022,25 +2108,25 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                       <div
                         key={fence.id}
                         data-testid={`portal-work-zone-${fence.id}`}
-                        className="p-3 rounded-xl bg-[#F8FAFC] border border-[#E5E7EB] space-y-2 text-xs"
+                        className="p-3 rounded-xl bg-[#F4F4EA] border border-[#DCE5DC] space-y-2 text-xs"
                       >
                         <div className="flex items-start justify-between gap-2">
                           <div className="flex items-center gap-2 min-w-0">
                             <span
                               className="w-3 h-3 rounded-full shrink-0"
-                              style={{ backgroundColor: fence.color || '#3b82f6' }}
+                              style={{ backgroundColor: fence.color || '#0B5D32' }}
                             />
-                            <span className="font-black text-[#1F2328] truncate">
+                            <span className="font-black text-[#142018] truncate">
                               {isAr ? fence.nameAr : fence.nameEn}
                             </span>
                           </div>
-                          <span className="text-[10px] font-mono font-bold text-[#6B7280] shrink-0">
+                          <span className="text-[10px] font-mono font-bold text-[#5F7164] shrink-0">
                             {fence.areaKm2} {isAr ? 'كم²' : 'km²'}
                           </span>
                         </div>
 
                         <div className="flex items-center gap-1.5 flex-wrap text-[10px]">
-                          <span className="px-2 py-0.5 rounded-full bg-white border border-[#E5E7EB] font-bold text-[#1F2328]">
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-[#DCE5DC] font-bold text-[#142018]">
                             {purposeLabel}
                           </span>
                           <span
@@ -2061,7 +2147,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                             onClick={() =>
                               setMapModalConfig({ mode: 'fences_overview', fenceId: fence.id })
                             }
-                            className="px-3 py-1.5 rounded-lg border border-[#E5E7EB] bg-white hover:bg-emerald-50 hover:border-emerald-300 text-[11px] font-black text-[#0B5D32] inline-flex items-center gap-1 cursor-pointer"
+                            className="px-3 py-1.5 rounded-xl border border-[#DCE5DC] bg-white hover:bg-[#EFF7F1] hover:border-[#0B5D32] text-[11px] font-black text-[#0B5D32] inline-flex items-center gap-1 cursor-pointer"
                           >
                             <MapIcon className="w-3.5 h-3.5" />
                             <span>{t.partnerPortalShowOnMapBtn}</span>
@@ -2078,7 +2164,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
       </main>
 
       {/* Mobile Fixed Bottom Navigation Bar */}
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#E5E7EB] grid grid-cols-4 h-16 px-1">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#DCE5DC] grid grid-cols-4 h-16 px-1">
         {[
           {
             id: 'available' as PortalTab,
@@ -2111,13 +2197,13 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               type="button"
               onClick={() => setActiveTab(tab.id)}
               className={`flex flex-col items-center justify-center gap-0.5 relative cursor-pointer ${
-                active ? 'text-[#00A046]' : 'text-[#6B7280]'
+                active ? 'text-[#0B5D32]' : 'text-[#5F7164]'
               }`}
             >
               <div className="relative">
                 <Icon className="w-5 h-5" />
                 {typeof tab.count === 'number' && tab.count > 0 && (
-                  <span className="absolute -top-1.5 -end-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#00A046] text-white text-[9px] font-black flex items-center justify-center">
+                  <span className="absolute -top-1.5 -end-2.5 min-w-[16px] h-4 px-1 rounded-full bg-[#0B5D32] text-[#FFE600] text-[9px] font-black flex items-center justify-center">
                     {tab.count}
                   </span>
                 )}
@@ -2131,7 +2217,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
       {/* Fail Delivery Modal */}
       {failingJob && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl border border-[#E5E7EB] max-w-md w-full p-5 space-y-4 shadow-xl">
+          <div className="bg-[#F4F4EA] rounded-3xl border border-[#DCE5DC] max-w-md w-full p-5 space-y-4 shadow-xl">
             <div className="flex items-center justify-between">
               <h3 className="text-sm sm:text-base font-black text-red-700 flex items-center gap-2">
                 <AlertTriangle className="w-5 h-5" />
@@ -2140,7 +2226,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               <button
                 type="button"
                 onClick={() => setFailingJob(null)}
-                className="text-gray-400 hover:text-gray-700 cursor-pointer"
+                className="w-8 h-8 rounded-full bg-white border border-[#DCE5DC] text-[#5F7164] hover:text-[#142018] flex items-center justify-center cursor-pointer"
               >
                 ✕
               </button>
@@ -2148,14 +2234,14 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
             <form onSubmit={handleConfirmFail} className="space-y-3 text-xs">
               <div>
-                <label className="block font-bold text-[#1F2328] mb-1">
+                <label className="block font-bold text-[#142018] mb-1">
                   {isAr ? 'سبب تعذر التسليم:' : 'Failure Reason:'}
                 </label>
                 <select
                   value={failReasonCode}
                   onChange={(e) => setFailReasonCode(e.target.value as DeliveryJobFailureReasonCode)}
                   data-testid="portal-fail-reason-select"
-                  className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-xl p-2.5 font-bold"
+                  className="w-full bg-white border border-[#DCE5DC] rounded-xl p-2.5 font-bold text-[#142018]"
                 >
                   {FAILURE_REASONS.map((r) => (
                     <option key={r.code} value={r.code}>
@@ -2166,7 +2252,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               </div>
 
               <div>
-                <label className="block font-bold text-[#1F2328] mb-1">
+                <label className="block font-bold text-[#142018] mb-1">
                   {isAr ? 'ملاحظات السائق (إلزامية):' : 'Driver Note (required):'}
                 </label>
                 <textarea
@@ -2180,7 +2266,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                       : 'e.g. Store closed, no answer on phone...'
                   }
                   data-testid="portal-fail-note-input"
-                  className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-xl p-2.5 focus:bg-white focus:border-[#00A046] focus:outline-hidden"
+                  className="w-full bg-white border border-[#DCE5DC] rounded-xl p-2.5 text-[#142018] focus:border-[#0B5D32] focus:outline-hidden"
                 />
               </div>
 
@@ -2188,7 +2274,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 <button
                   type="button"
                   onClick={() => setFailingJob(null)}
-                  className="px-4 py-2.5 rounded-xl border border-[#E5E7EB] font-bold text-[#1F2328] cursor-pointer"
+                  className="px-4 py-2.5 rounded-xl bg-white border border-[#DCE5DC] font-bold text-[#4B6352] cursor-pointer"
                 >
                   {isAr ? 'إلغاء' : 'Cancel'}
                 </button>
@@ -2211,11 +2297,13 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
           data-testid="portal-map-modal"
           className="fixed inset-0 z-50 bg-black/55 flex items-center justify-center p-3 sm:p-5"
         >
-          <div className="bg-white rounded-3xl border border-[#E5E7EB] max-w-3xl w-full p-4 sm:p-5 space-y-3 shadow-xl">
+          <div className="bg-[#F4F4EA] rounded-3xl border border-[#DCE5DC] max-w-3xl w-full p-4 sm:p-5 space-y-3 shadow-xl">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <MapIcon className="w-5 h-5 text-[#00A046] shrink-0" />
-                <h3 className="text-sm sm:text-base font-black text-[#1F2328] truncate">
+                <div className="w-8 h-8 rounded-xl bg-[#0B5D32] text-[#FFE600] flex items-center justify-center shrink-0">
+                  <MapIcon className="w-4 h-4" />
+                </div>
+                <h3 className="text-sm sm:text-base font-black text-[#142018] truncate">
                   {mapModalConfig.mode === 'single_job'
                     ? `${isAr ? 'خريطة المهمة' : 'Job Map'} • ${mapModalConfig.job.id}`
                     : t.partnerPortalMyWorkZonesTitle}
@@ -2225,7 +2313,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 type="button"
                 data-testid="portal-map-modal-close"
                 onClick={() => setMapModalConfig(null)}
-                className="p-1.5 rounded-xl border border-[#E5E7EB] text-gray-500 hover:text-gray-800 cursor-pointer"
+                className="p-2 rounded-full bg-white border border-[#DCE5DC] text-[#5F7164] hover:text-[#142018] cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
@@ -2233,8 +2321,8 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
             <Suspense
               fallback={
-                <div className="w-full h-72 bg-[#F8FAFC] rounded-2xl border border-[#E5E7EB] flex items-center justify-center text-xs font-bold text-[#6B7280] gap-2">
-                  <RefreshCw className="w-4 h-4 animate-spin text-[#00A046]" />
+                <div className="w-full h-72 bg-white rounded-2xl border border-[#DCE5DC] flex items-center justify-center text-xs font-bold text-[#5F7164] gap-2">
+                  <RefreshCw className="w-4 h-4 animate-spin text-[#0B5D32]" />
                   <span>{isAr ? 'جاري تحميل الخريطة...' : 'Loading map...'}</span>
                 </div>
               }

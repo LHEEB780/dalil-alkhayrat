@@ -281,7 +281,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
         en: 'Pending Admin Review'
       },
       active: {
-        cls: 'bg-emerald-50 text-[#00A046] border-emerald-200',
+        cls: 'bg-[#EFF7F1] text-[#0B5D32] border-[#B7DFC4]',
         ar: 'معتمد ونشط في شبكة التوصيل',
         en: 'Approved & Active'
       },
@@ -307,17 +307,17 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
   return (
     <div
       dir={isAr ? 'rtl' : 'ltr'}
-      className="min-h-screen bg-[#F7F8FA] py-6 px-4 sm:px-6 lg:px-8 font-brand"
+      className="min-h-screen bg-[#F4F4EA] text-[#142018] py-6 px-4 sm:px-6 lg:px-8 font-brand"
     >
-      <div className="max-w-3xl mx-auto space-y-5">
+      <div className="max-w-3xl mx-auto space-y-4">
         {/* Top Bar */}
         <div className="flex items-center justify-between gap-3">
           <button
             type="button"
             onClick={onBack}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-[#E5E7EB] bg-white hover:bg-gray-50 text-xs font-black text-[#221F1F] shadow-2xs cursor-pointer"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#DCE5DC] bg-white hover:border-[#0B5D32] text-xs font-black text-[#142018] shadow-2xs cursor-pointer min-h-[40px]"
           >
-            <BackIcon className="w-4 h-4 text-[#00A046]" />
+            <BackIcon className="w-4 h-4 text-[#0B5D32]" />
             <span>{t.partnerRegBackBtn}</span>
           </button>
 
@@ -325,80 +325,91 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
             <button
               type="button"
               onClick={() => onLanguageChange(isAr ? 'en' : 'ar')}
-              className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border border-[#E5E7EB] bg-white hover:bg-gray-50 text-xs font-black text-[#221F1F] shadow-2xs cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full border border-[#DCE5DC] bg-white hover:border-[#0B5D32] text-xs font-black text-[#142018] shadow-2xs cursor-pointer min-h-[40px]"
             >
-              <Globe className="w-3.5 h-3.5 text-[#00A046]" />
+              <Globe className="w-3.5 h-3.5 text-[#0B5D32]" />
               <span>{isAr ? 'English' : 'عربي'}</span>
             </button>
           )}
         </div>
 
-        {/* Title Card */}
-        <div className="bg-white rounded-2xl border border-[#E5E7EB] p-5 sm:p-6 shadow-xs space-y-4">
-          <div className="flex items-start gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-[#00A046] flex items-center justify-center shrink-0">
-              <Truck className="w-6 h-6" />
+        {/* Store-style Deep Green Identity Card */}
+        <div className="rounded-2xl bg-[#0B5D32] text-white p-4 sm:p-5 shadow-xs flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+              <Truck className="w-6 h-6 text-[#FFE600]" />
             </div>
-            <div>
-              <h1 className="text-xl sm:text-2xl font-black text-[#221F1F]">
+            <div className="min-w-0">
+              <h1 className="text-lg sm:text-xl font-black text-white leading-tight">
                 {t.partnerRegTitle}
               </h1>
-              <p className="text-xs sm:text-sm text-[#797878] mt-0.5">{t.partnerRegSubtitle}</p>
+              <p className="text-xs text-[#A7F3D0] mt-0.5 leading-relaxed">
+                {t.partnerRegSubtitle}
+              </p>
             </div>
           </div>
-
-          <div className="flex items-center gap-2 pt-2 border-t border-[#F3F4F6]">
-            <button
-              type="button"
-              onClick={() => setMode('apply')}
-              className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black transition cursor-pointer ${
-                mode === 'apply'
-                  ? 'bg-[#00A046] text-white shadow-xs'
-                  : 'bg-[#F9FAFB] text-[#4A4747] border border-[#E5E7EB]'
-              }`}
-            >
-              {t.partnerRegTabApply}
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode('status')}
-              className={`flex-1 py-2.5 px-3 rounded-xl text-xs font-black transition cursor-pointer ${
-                mode === 'status'
-                  ? 'bg-[#00A046] text-white shadow-xs'
-                  : 'bg-[#F9FAFB] text-[#4A4747] border border-[#E5E7EB]'
-              }`}
-            >
-              {t.partnerRegTabStatus}
-            </button>
+          <div className="hidden sm:flex flex-col items-end bg-white/15 border border-white/20 rounded-xl px-3 py-1.5 shrink-0">
+            <span className="text-[10px] font-bold text-[#A7F3D0]">
+              {isAr ? 'شبكة التوصيل' : 'Delivery Fleet'}
+            </span>
+            <span className="text-xs font-black text-[#FFE600]">
+              {isAr ? 'انضمام مباشر' : 'Direct Onboarding'}
+            </span>
           </div>
+        </div>
+
+        {/* Segmented Tab Switcher (Store Drawer Motif) */}
+        <div className="bg-white border border-[#DCE5DC] rounded-2xl p-1 flex items-center gap-1 shadow-2xs">
+          <button
+            type="button"
+            onClick={() => setMode('apply')}
+            className={`flex-1 min-h-[42px] py-2 px-3 rounded-xl text-xs font-black transition cursor-pointer ${
+              mode === 'apply'
+                ? 'bg-[#0B5D32] text-white shadow-xs'
+                : 'text-[#4B6352] hover:bg-[#EFF7F1]'
+            }`}
+          >
+            {t.partnerRegTabApply}
+          </button>
+          <button
+            type="button"
+            onClick={() => setMode('status')}
+            className={`flex-1 min-h-[42px] py-2 px-3 rounded-xl text-xs font-black transition cursor-pointer ${
+              mode === 'status'
+                ? 'bg-[#0B5D32] text-white shadow-xs'
+                : 'text-[#4B6352] hover:bg-[#EFF7F1]'
+            }`}
+          >
+            {t.partnerRegTabStatus}
+          </button>
         </div>
 
         {/* ================= MODE 1: APPLY ================= */}
         {mode === 'apply' && (
           <>
             {submittedResult ? (
-              <div className="bg-white rounded-2xl border border-emerald-200 p-6 shadow-xs text-center space-y-4">
-                <div className="w-14 h-14 rounded-2xl bg-emerald-50 text-[#00A046] flex items-center justify-center mx-auto">
+              <div className="bg-white rounded-2xl border border-[#DCE5DC] p-6 shadow-xs text-center space-y-4">
+                <div className="w-14 h-14 rounded-2xl bg-[#0B5D32] text-[#FFE600] flex items-center justify-center mx-auto">
                   <CheckCircle2 className="w-8 h-8" />
                 </div>
                 <div>
-                  <h2 className="text-lg font-black text-[#221F1F]">
+                  <h2 className="text-lg font-black text-[#142018]">
                     {isAr
                       ? 'تم استلام طلب انضمامك بنجاح!'
                       : 'Partner Application Submitted Successfully!'}
                   </h2>
-                  <p className="text-xs sm:text-sm text-[#797878] mt-1">
+                  <p className="text-xs sm:text-sm text-[#5F7164] mt-1">
                     {isAr
                       ? 'احفظ رمز المتابعة أدناه للاستعلام عن حالة طلبك ومراجعة وثائقك من قبل فريق المنصة.'
                       : 'Save your tracking code below to check application review progress.'}
                   </p>
                 </div>
 
-                <div className="inline-flex items-center gap-3 px-5 py-3 rounded-2xl bg-[#F7F8FA] border border-[#E5E7EB]">
-                  <span className="text-xs font-bold text-[#797878]">
+                <div className="inline-flex items-center gap-3 px-5 py-3 rounded-2xl bg-[#F4F4EA] border border-[#DCE5DC]">
+                  <span className="text-xs font-bold text-[#5F7164]">
                     {isAr ? 'رمز متابعة الطلب:' : 'Tracking Code:'}
                   </span>
-                  <span className="text-lg font-mono font-black text-[#00A046]">
+                  <span className="text-lg font-mono font-black text-[#0B5D32]">
                     {submittedResult.registrationCode}
                   </span>
                   <button
@@ -408,13 +419,13 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                       setCopiedCode(true);
                       setTimeout(() => setCopiedCode(false), 1800);
                     }}
-                    className="p-1.5 rounded-lg bg-white border border-[#E5E7EB] hover:border-[#00A046] cursor-pointer"
+                    className="p-1.5 rounded-lg bg-white border border-[#DCE5DC] hover:border-[#0B5D32] cursor-pointer"
                     title={isAr ? 'نسخ الرمز' : 'Copy Code'}
                   >
                     {copiedCode ? (
-                      <Check className="w-4 h-4 text-[#00A046]" />
+                      <Check className="w-4 h-4 text-[#0B5D32]" />
                     ) : (
-                      <Copy className="w-4 h-4 text-[#4A4747]" />
+                      <Copy className="w-4 h-4 text-[#4B6352]" />
                     )}
                   </button>
                 </div>
@@ -427,7 +438,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                       setStatusCode(submittedResult.registrationCode);
                       setMode('status');
                     }}
-                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-[#00A046] text-white text-xs font-black cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0B5D32] hover:bg-[#084726] text-white text-xs font-black cursor-pointer"
                   >
                     {isAr ? 'استعلم عن حالة الطلب الآن' : 'Track Application Status Now'}
                   </button>
@@ -439,7 +450,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                       setPhone('');
                       setAcceptedTerms(false);
                     }}
-                    className="w-full sm:w-auto px-5 py-2.5 rounded-xl border border-[#E5E7EB] bg-white text-xs font-bold text-[#4A4747] cursor-pointer"
+                    className="w-full sm:w-auto min-h-[44px] px-5 py-2.5 rounded-xl border border-[#DCE5DC] bg-white hover:bg-[#F4F4EA] text-xs font-bold text-[#4B6352] cursor-pointer"
                   >
                     {isAr ? 'تقديم طلب آخر' : 'Submit Another'}
                   </button>
@@ -448,7 +459,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
             ) : (
               <form
                 onSubmit={handleSubmitApplication}
-                className="bg-white rounded-2xl border border-[#E5E7EB] p-5 sm:p-6 shadow-xs space-y-5 text-xs"
+                className="bg-white rounded-2xl border border-[#DCE5DC] p-5 sm:p-6 shadow-xs space-y-5 text-xs"
               >
                 {submitError && (
                   <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 font-bold">
@@ -458,7 +469,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
 
                 {/* Partner Type */}
                 <div className="space-y-2">
-                  <label className="block font-black text-[#221F1F]">
+                  <label className="block font-black text-[#142018]">
                     {isAr ? 'نوع الشريك' : 'Partner Type'}
                   </label>
                   <div className="grid grid-cols-2 gap-2.5">
@@ -482,8 +493,8 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                         onClick={() => setPartnerType(opt.id)}
                         className={`p-3 rounded-xl border text-start font-bold transition cursor-pointer ${
                           partnerType === opt.id
-                            ? 'border-[#00A046] bg-emerald-50 text-[#00A046]'
-                            : 'border-[#E5E7EB] bg-[#F9FAFB] text-[#4A4747]'
+                            ? 'border-[#0B5D32] bg-[#EFF7F1] text-[#0B5D32]'
+                            : 'border-[#DCE5DC] bg-[#F4F4EA] text-[#4B6352] hover:bg-white'
                         }`}
                       >
                         {isAr ? opt.ar : opt.en}
@@ -495,7 +506,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                 {/* Identity & Contact */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div>
-                    <label className="block font-bold text-[#4A4747] mb-1">
+                    <label className="block font-bold text-[#4B6352] mb-1">
                       {partnerType === 'company'
                         ? isAr
                           ? 'اسم الشركة / المؤسسة'
@@ -510,11 +521,11 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                       value={name}
                       onChange={(e) => setName(e.target.value)}
                       placeholder={isAr ? 'مثال: شركة النهرين اللوجستية' : 'Partner or Company Name'}
-                      className="w-full rounded-xl border border-[#D1D5DB] bg-[#F7F8FA] focus:bg-white focus:border-[#00A046] px-3 py-2.5 font-semibold"
+                      className="w-full rounded-xl border border-[#DCE5DC] bg-[#F4F4EA] text-[#142018] focus:bg-white focus:border-[#0B5D32] focus:outline-hidden px-3 py-2.5 font-semibold"
                     />
                   </div>
                   <div>
-                    <label className="block font-bold text-[#4A4747] mb-1">
+                    <label className="block font-bold text-[#4B6352] mb-1">
                       {isAr ? 'رقم الهاتف التشغيلي العراقي' : 'Operational Phone'}
                     </label>
                     <input
@@ -523,7 +534,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                       value={phone}
                       onChange={(e) => setPhone(e.target.value)}
                       placeholder="0780 123 4567"
-                      className="w-full rounded-xl border border-[#D1D5DB] bg-[#F7F8FA] focus:bg-white focus:border-[#00A046] px-3 py-2.5 font-mono"
+                      className="w-full rounded-xl border border-[#DCE5DC] bg-[#F4F4EA] text-[#142018] focus:bg-white focus:border-[#0B5D32] focus:outline-hidden px-3 py-2.5 font-mono"
                     />
                   </div>
                 </div>
@@ -531,13 +542,13 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                 {/* Governorate & Service Zones */}
                 <div className="space-y-2.5">
                   <div>
-                    <label className="block font-bold text-[#4A4747] mb-1">
+                    <label className="block font-bold text-[#4B6352] mb-1">
                       {isAr ? 'المحافظة الرئيسية للعمل' : 'Primary Governorate'}
                     </label>
                     <select
                       value={governorateId}
                       onChange={(e) => handleGovernorateChange(e.target.value)}
-                      className="w-full rounded-xl border border-[#D1D5DB] bg-[#F7F8FA] px-3 py-2.5 font-bold"
+                      className="w-full rounded-xl border border-[#DCE5DC] bg-[#F4F4EA] text-[#142018] focus:bg-white focus:border-[#0B5D32] focus:outline-hidden px-3 py-2.5 font-bold"
                     >
                       {governorates.map((g) => (
                         <option key={g.id} value={g.id}>
@@ -548,7 +559,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                   </div>
 
                   <div>
-                    <label className="block font-bold text-[#4A4747] mb-1.5">
+                    <label className="block font-bold text-[#4B6352] mb-1.5">
                       {isAr ? 'مناطق التوصيل المغطاة (اختر واحدة أو أكثر)' : 'Covered Delivery Zones'}
                     </label>
                     <div className="flex flex-wrap gap-2">
@@ -561,8 +572,8 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                             onClick={() => toggleZone(z.id)}
                             className={`px-3 py-1.5 rounded-xl border font-bold transition cursor-pointer ${
                               checked
-                                ? 'bg-[#00A046] text-white border-[#00A046]'
-                                : 'bg-[#F9FAFB] text-[#4A4747] border-[#E5E7EB]'
+                                ? 'bg-[#0B5D32] text-white border-[#0B5D32]'
+                                : 'bg-[#F4F4EA] text-[#4B6352] border-[#DCE5DC] hover:border-[#0B5D32]'
                             }`}
                           >
                             {isAr ? z.nameAr : z.nameEn}
@@ -574,9 +585,9 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                 </div>
 
                 {/* Vehicles List */}
-                <div className="space-y-3 pt-2 border-t border-[#F3F4F6]">
+                <div className="space-y-3 pt-3 border-t border-[#EFF3EE]">
                   <div className="flex items-center justify-between">
-                    <h3 className="text-sm font-black text-[#221F1F]">
+                    <h3 className="text-sm font-black text-[#142018]">
                       {isAr ? 'بيانات المركبة / المركبات' : 'Vehicle(s) Information'}
                     </h3>
                     <button
@@ -593,7 +604,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                           }
                         ])
                       }
-                      className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-50 text-[#00A046] border border-emerald-200 font-bold cursor-pointer"
+                      className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#EFF7F1] text-[#0B5D32] border border-[#B7DFC4] hover:bg-[#EBF4EE] font-bold cursor-pointer"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>{isAr ? 'إضافة مركبة' : 'Add Vehicle'}</span>
@@ -603,10 +614,10 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                   {vehicles.map((veh, idx) => (
                     <div
                       key={idx}
-                      className="p-3.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] space-y-2.5"
+                      className="p-3.5 rounded-2xl border border-[#DCE5DC] bg-[#F4F4EA] space-y-2.5"
                     >
                       <div className="flex items-center justify-between">
-                        <span className="font-black text-[#221F1F]">
+                        <span className="font-black text-[#142018]">
                           {isAr ? `المركبة رقم ${idx + 1}` : `Vehicle #${idx + 1}`}
                         </span>
                         {vehicles.length > 1 && (
@@ -623,7 +634,9 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                         <div>
-                          <label className="block font-bold mb-1">{isAr ? 'فئة المركبة' : 'Class'}</label>
+                          <label className="block font-bold text-[#4B6352] mb-1">
+                            {isAr ? 'فئة المركبة' : 'Class'}
+                          </label>
                           <select
                             value={veh.vehicleClass}
                             onChange={(e) =>
@@ -631,7 +644,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                                 vehicleClass: e.target.value as DeliveryVehicleClass
                               })
                             }
-                            className="w-full rounded-xl border border-[#D1D5DB] bg-white px-3 py-2 font-bold"
+                            className="w-full rounded-xl border border-[#DCE5DC] bg-white text-[#142018] focus:border-[#0B5D32] focus:outline-hidden px-3 py-2 font-bold"
                           >
                             {VEHICLE_CLASS_ORDER.map((vc) => (
                               <option key={vc} value={vc}>
@@ -641,29 +654,35 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                           </select>
                         </div>
                         <div>
-                          <label className="block font-bold mb-1">{isAr ? 'رقم اللوحة' : 'Plate No.'}</label>
+                          <label className="block font-bold text-[#4B6352] mb-1">
+                            {isAr ? 'رقم اللوحة' : 'Plate No.'}
+                          </label>
                           <input
                             type="text"
                             required
                             value={veh.plateNumber}
                             onChange={(e) => updateVehicle(idx, { plateNumber: e.target.value })}
                             placeholder={isAr ? 'مثال: النجف 55120 ط' : 'Plate number'}
-                            className="w-full rounded-xl border border-[#D1D5DB] bg-white px-3 py-2"
+                            className="w-full rounded-xl border border-[#DCE5DC] bg-white text-[#142018] focus:border-[#0B5D32] focus:outline-hidden px-3 py-2"
                           />
                         </div>
                         <div>
-                          <label className="block font-bold mb-1">{isAr ? 'النوع والموديل' : 'Make & Model'}</label>
+                          <label className="block font-bold text-[#4B6352] mb-1">
+                            {isAr ? 'النوع والموديل' : 'Make & Model'}
+                          </label>
                           <input
                             type="text"
                             required
                             value={veh.makeModel}
                             onChange={(e) => updateVehicle(idx, { makeModel: e.target.value })}
                             placeholder={isAr ? 'مثال: كيا بونغو 2022' : 'e.g. Kia Bongo 2022'}
-                            className="w-full rounded-xl border border-[#D1D5DB] bg-white px-3 py-2"
+                            className="w-full rounded-xl border border-[#DCE5DC] bg-white text-[#142018] focus:border-[#0B5D32] focus:outline-hidden px-3 py-2"
                           />
                         </div>
                         <div>
-                          <label className="block font-bold mb-1">{isAr ? 'السعة التقديرية (وحدة)' : 'Capacity (Units)'}</label>
+                          <label className="block font-bold text-[#4B6352] mb-1">
+                            {isAr ? 'السعة التقديرية (وحدة)' : 'Capacity (Units)'}
+                          </label>
                           <input
                             type="number"
                             min={1}
@@ -672,13 +691,13 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                             onChange={(e) =>
                               updateVehicle(idx, { capacityUnits: Number(e.target.value) || 1 })
                             }
-                            className="w-full rounded-xl border border-[#D1D5DB] bg-white px-3 py-2 tabular-nums"
+                            className="w-full rounded-xl border border-[#DCE5DC] bg-white text-[#142018] focus:border-[#0B5D32] focus:outline-hidden px-3 py-2 tabular-nums"
                           />
                         </div>
                       </div>
 
                       <div>
-                        <label className="block font-bold mb-1">
+                        <label className="block font-bold text-[#4B6352] mb-1">
                           {isAr ? 'دعم درجات الحرارة' : 'Temperature Support'}
                         </label>
                         <div className="flex flex-wrap gap-3">
@@ -689,12 +708,12 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                               { id: 'frozen', ar: 'مجمد', en: 'Frozen' }
                             ] as const
                           ).map((temp) => (
-                            <label key={temp.id} className="inline-flex items-center gap-1.5 font-bold cursor-pointer">
+                            <label key={temp.id} className="inline-flex items-center gap-1.5 font-bold text-[#142018] cursor-pointer">
                               <input
                                 type="checkbox"
                                 checked={veh.temperatureSupport.includes(temp.id)}
                                 onChange={() => toggleVehicleTemp(idx, temp.id)}
-                                className="accent-[#00A046]"
+                                className="accent-[#0B5D32]"
                               />
                               <span>{isAr ? temp.ar : temp.en}</span>
                             </label>
@@ -706,11 +725,11 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                 </div>
 
                 {/* Documents Declaration */}
-                <div className="space-y-2.5 pt-2 border-t border-[#F3F4F6]">
-                  <h3 className="text-sm font-black text-[#221F1F]">
+                <div className="space-y-2.5 pt-3 border-t border-[#EFF3EE]">
+                  <h3 className="text-sm font-black text-[#142018]">
                     {isAr ? 'إقرار توفر الوثائق الرسمية' : 'Official Documents Declaration'}
                   </h3>
-                  <div className="p-3 rounded-xl bg-blue-50 border border-blue-200 text-blue-900 font-bold flex items-start gap-2">
+                  <div className="p-3 rounded-xl bg-[#EFF7F1] border border-[#B7DFC4] text-[#0B5D32] font-bold flex items-start gap-2">
                     <Info className="w-4 h-4 shrink-0 mt-0.5" />
                     <span>
                       {isAr
@@ -727,7 +746,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                         { key: 'vehicle_inspection', ar: 'اجتازت المركبة الفحص الفني', en: 'Safety Inspection Passed' }
                       ] as const
                     ).map((doc) => (
-                      <label key={doc.key} className="flex items-center gap-2 p-2.5 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] font-bold cursor-pointer">
+                      <label key={doc.key} className="flex items-center gap-2 p-2.5 rounded-xl border border-[#DCE5DC] bg-[#F4F4EA] font-bold text-[#142018] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={(docDeclarations as any)[doc.key]}
@@ -737,7 +756,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                               [doc.key]: e.target.checked
                             }))
                           }
-                          className="accent-[#00A046]"
+                          className="accent-[#0B5D32]"
                         />
                         <span>{isAr ? doc.ar : doc.en}</span>
                       </label>
@@ -746,9 +765,9 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                 </div>
 
                 {/* Payout Account */}
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-[#F3F4F6]">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-3 border-t border-[#EFF3EE]">
                   <div>
-                    <label className="block font-bold mb-1">
+                    <label className="block font-bold text-[#4B6352] mb-1">
                       {isAr ? 'طريقة استلام المستحقات' : 'Payout Method'}
                     </label>
                     <select
@@ -756,7 +775,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                       onChange={(e) =>
                         setPayoutMethod(e.target.value as 'cash' | 'bank' | 'zaincash')
                       }
-                      className="w-full rounded-xl border border-[#D1D5DB] bg-[#F7F8FA] px-3 py-2.5 font-bold"
+                      className="w-full rounded-xl border border-[#DCE5DC] bg-[#F4F4EA] text-[#142018] focus:bg-white focus:border-[#0B5D32] focus:outline-hidden px-3 py-2.5 font-bold"
                     >
                       <option value="zaincash">ZainCash (زين كاش)</option>
                       <option value="bank">{isAr ? 'حوالة مصرفية' : 'Bank Transfer'}</option>
@@ -764,7 +783,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                     </select>
                   </div>
                   <div>
-                    <label className="block font-bold mb-1">
+                    <label className="block font-bold text-[#4B6352] mb-1">
                       {isAr ? 'رقم المحفظة أو الحساب (اختياري)' : 'Wallet / Account Reference (Optional)'}
                     </label>
                     <input
@@ -772,24 +791,24 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                       value={payoutRef}
                       onChange={(e) => setPayoutRef(e.target.value)}
                       placeholder={isAr ? 'رقم زين كاش أو IBAN' : 'ZainCash or Bank Ref'}
-                      className="w-full rounded-xl border border-[#D1D5DB] bg-[#F7F8FA] px-3 py-2.5 font-mono"
+                      className="w-full rounded-xl border border-[#DCE5DC] bg-[#F4F4EA] text-[#142018] focus:bg-white focus:border-[#0B5D32] focus:outline-hidden px-3 py-2.5 font-mono"
                     />
                   </div>
                 </div>
 
                 {/* Draft Terms Checkbox */}
-                <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/50 space-y-2">
+                <div className="p-3.5 rounded-xl border border-amber-200 bg-amber-50/70 space-y-2">
                   <div className="text-[11px] font-black text-amber-900">
                     {isAr
                       ? 'تنبيه قانوني: الشروط والأحكام أدناه هي مسودة تحتاج مراجعة قانونية قبل الاعتماد النهائي.'
                       : 'Legal Notice: These onboarding terms are a draft needing legal review.'}
                   </div>
-                  <label className="flex items-start gap-2 font-bold text-[#221F1F] cursor-pointer">
+                  <label className="flex items-start gap-2 font-bold text-[#142018] cursor-pointer">
                     <input
                       type="checkbox"
                       checked={acceptedTerms}
                       onChange={(e) => setAcceptedTerms(e.target.checked)}
-                      className="accent-[#00A046] mt-0.5"
+                      className="accent-[#0B5D32] mt-0.5"
                     />
                     <span>
                       {isAr
@@ -802,7 +821,7 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full py-3 rounded-xl bg-[#00A046] hover:bg-[#008a3c] text-white text-sm font-black shadow-xs cursor-pointer disabled:opacity-60"
+                  className="w-full min-h-[46px] py-3 rounded-xl bg-[#0B5D32] hover:bg-[#084726] text-white text-sm font-black shadow-xs cursor-pointer disabled:opacity-60"
                 >
                   {submitting
                     ? t.loading
@@ -817,11 +836,11 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
 
         {/* ================= MODE 2: STATUS INQUIRY ================= */}
         {mode === 'status' && (
-          <div className="bg-white rounded-2xl border border-[#E5E7EB] p-5 sm:p-6 shadow-xs space-y-4 text-xs">
+          <div className="bg-white rounded-2xl border border-[#DCE5DC] p-5 sm:p-6 shadow-xs space-y-4 text-xs">
             <form onSubmit={handleCheckStatus} className="space-y-3">
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-[#4A4747] mb-1">
+                  <label className="block font-bold text-[#4B6352] mb-1">
                     {isAr ? 'رقم الهاتف المسجل' : 'Registered Phone Number'}
                   </label>
                   <input
@@ -830,11 +849,11 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                     value={statusPhone}
                     onChange={(e) => setStatusPhone(e.target.value)}
                     placeholder="0780 123 4567"
-                    className="w-full rounded-xl border border-[#D1D5DB] bg-[#F7F8FA] px-3 py-2.5 font-mono"
+                    className="w-full rounded-xl border border-[#DCE5DC] bg-[#F4F4EA] text-[#142018] focus:bg-white focus:border-[#0B5D32] focus:outline-hidden px-3 py-2.5 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-[#4A4747] mb-1">
+                  <label className="block font-bold text-[#4B6352] mb-1">
                     {isAr ? 'رمز المتابعة (DP-XXXXXX)' : 'Tracking Code (DP-XXXXXX)'}
                   </label>
                   <input
@@ -843,14 +862,14 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                     value={statusCode}
                     onChange={(e) => setStatusCode(e.target.value)}
                     placeholder="DP-100103"
-                    className="w-full rounded-xl border border-[#D1D5DB] bg-[#F7F8FA] px-3 py-2.5 font-mono uppercase"
+                    className="w-full rounded-xl border border-[#DCE5DC] bg-[#F4F4EA] text-[#142018] focus:bg-white focus:border-[#0B5D32] focus:outline-hidden px-3 py-2.5 font-mono uppercase"
                   />
                 </div>
               </div>
               <button
                 type="submit"
                 disabled={statusLoading}
-                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#00A046] hover:bg-[#008a3c] text-white font-black cursor-pointer disabled:opacity-60"
+                className="inline-flex items-center justify-center gap-2 min-h-[44px] px-5 py-2.5 rounded-xl bg-[#0B5D32] hover:bg-[#084726] text-white font-black cursor-pointer disabled:opacity-60"
               >
                 <Search className="w-4 h-4" />
                 <span>{statusLoading ? t.loading : isAr ? 'استعلام عن الحالة' : 'Check Status'}</span>
@@ -864,13 +883,13 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
             )}
 
             {statusResult && (
-              <div className="p-4 rounded-xl border border-[#E5E7EB] bg-[#F9FAFB] space-y-2.5">
+              <div className="p-4 rounded-2xl border border-[#DCE5DC] bg-[#F4F4EA] space-y-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-black text-sm text-[#221F1F]">
+                  <span className="font-mono font-black text-sm text-[#142018]">
                     {statusResult.registrationCode}
                   </span>
                   <span
-                    className={`px-2.5 py-1 rounded-lg border font-black ${
+                    className={`px-2.5 py-1 rounded-full border font-black ${
                       getStatusDisplay(statusResult.status).cls
                     }`}
                   >
@@ -880,11 +899,11 @@ export const PartnerRegistrationView: React.FC<PartnerRegistrationViewProps> = (
                   </span>
                 </div>
                 {statusResult.statusReason && (
-                  <div className="p-2.5 rounded-lg bg-white border border-[#E5E7EB] font-bold text-[#221F1F]">
+                  <div className="p-2.5 rounded-xl bg-white border border-[#DCE5DC] font-bold text-[#142018]">
                     {isAr ? 'السبب / الملاحظة:' : 'Reason:'} {statusResult.statusReason}
                   </div>
                 )}
-                <div className="text-[11px] text-[#797878]">
+                <div className="text-[11px] text-[#5F7164]">
                   {isAr ? 'تاريخ التقديم:' : 'Submitted:'}{' '}
                   {new Date(statusResult.createdAt).toLocaleString(isAr ? 'ar-IQ' : 'en-US')}
                 </div>

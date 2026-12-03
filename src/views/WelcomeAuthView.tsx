@@ -472,37 +472,73 @@ export const WelcomeAuthView: React.FC<WelcomeAuthViewProps> = ({
               : 'The National B2B Marketplace & Food Wholesale Supply Platform in Iraq. Click any role below to log in immediately:'}
           </p>
 
-          <div className="pt-1 flex flex-wrap items-center justify-center gap-4">
-            <button
-              type="button"
-              onClick={() => setShowPartnerRegistration(true)}
-              data-testid="open-partner-registration-link"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B5D32] hover:text-[#00A046] underline underline-offset-4 decoration-[#00A046]/40 transition-colors cursor-pointer"
-            >
-              <Truck className="w-3.5 h-3.5 text-[#00A046]" />
-              <span>{t.partnerRegLinkLabel}</span>
-            </button>
-            <span className="text-gray-300 text-xs">•</span>
-            <button
-              type="button"
-              onClick={() =>
-                onLoginAsRole('delivery_partner', {
-                  role: 'delivery_partner',
-                  name: isAr ? 'شريك التوصيل' : 'Delivery Partner',
-                  entityName: isAr ? 'بوابة شبكة التوصيل' : 'Platform Delivery Portal',
-                  city: '',
-                  phone: '',
-                  badge: isAr ? 'شريك توصيل' : 'Delivery Partner',
-                  avatarColor: 'bg-emerald-50',
-                  entityId: ''
-                })
-              }
-              data-testid="open-partner-portal-link"
-              className="inline-flex items-center gap-1.5 text-xs font-bold text-[#0B5D32] hover:text-[#00A046] underline underline-offset-4 decoration-[#00A046]/40 transition-colors cursor-pointer"
-            >
-              <LogIn className="w-3.5 h-3.5 text-[#00A046]" />
-              <span>{t.partnerPortalLoginLinkLabel}</span>
-            </button>
+          <div className="pt-2 max-w-xl mx-auto">
+            <div className="bg-[#F4F4EA] border border-[#DCE5DC] rounded-2xl p-2 shadow-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowPartnerRegistration(true)}
+                  data-testid="open-partner-registration-link"
+                  className="w-full min-h-[54px] px-3.5 py-2.5 rounded-xl bg-white hover:bg-[#EFF7F1] border border-[#DCE5DC] hover:border-[#0B5D32] transition-all flex items-center justify-between gap-2.5 text-start cursor-pointer group"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-[#0B5D32] text-white flex items-center justify-center shrink-0">
+                      <Truck className="w-4 h-4 text-[#FFE600]" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-[#142018] truncate">
+                        {t.partnerRegLinkLabel}
+                      </div>
+                      <div className="text-[10px] font-bold text-[#5F7164] truncate">
+                        {isAr ? 'انضمام ناقل أو أسطول' : 'Join delivery fleet'}
+                      </div>
+                    </div>
+                  </div>
+                  {isAr ? (
+                    <ArrowLeft className="w-4 h-4 text-[#0B5D32] shrink-0 transition-transform group-hover:-translate-x-0.5" />
+                  ) : (
+                    <ArrowRight className="w-4 h-4 text-[#0B5D32] shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    onLoginAsRole('delivery_partner', {
+                      role: 'delivery_partner',
+                      name: isAr ? 'شريك التوصيل' : 'Delivery Partner',
+                      entityName: isAr ? 'بوابة شبكة التوصيل' : 'Platform Delivery Portal',
+                      city: '',
+                      phone: '',
+                      badge: isAr ? 'شريك توصيل' : 'Delivery Partner',
+                      avatarColor: 'bg-[#EBF4EE]',
+                      entityId: ''
+                    })
+                  }
+                  data-testid="open-partner-portal-link"
+                  className="w-full min-h-[54px] px-3.5 py-2.5 rounded-xl bg-[#0B5D32] hover:bg-[#084726] border border-[#0B5D32] text-white transition-all flex items-center justify-between gap-2.5 text-start cursor-pointer group"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-white/15 border border-white/20 text-white flex items-center justify-center shrink-0">
+                      <LogIn className="w-4 h-4 text-[#FFE600]" />
+                    </div>
+                    <div className="min-w-0">
+                      <div className="text-xs font-black text-white truncate">
+                        {t.partnerPortalLoginLinkLabel}
+                      </div>
+                      <div className="text-[10px] font-bold text-[#A7F3D0] truncate">
+                        {isAr ? 'بوابة المهام والمستحقات' : 'Jobs & earnings portal'}
+                      </div>
+                    </div>
+                  </div>
+                  {isAr ? (
+                    <ArrowLeft className="w-4 h-4 text-[#FFE600] shrink-0 transition-transform group-hover:-translate-x-0.5" />
+                  ) : (
+                    <ArrowRight className="w-4 h-4 text-[#FFE600] shrink-0 transition-transform group-hover:translate-x-0.5" />
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
 
         </div>
