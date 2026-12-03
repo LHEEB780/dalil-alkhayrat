@@ -39,6 +39,7 @@ import {
 import { translations } from '../utils/translations.ts';
 import { formatCurrency } from '../utils/format.ts';
 import { GeoFence, pointInFence } from '../../shared/geofence.ts';
+import { VEHICLE_CLASS_LABELS } from '../../shared/deliveryRules.ts';
 import type { PortalFenceItem, PortalJobFenceInfo } from '../components/delivery/PortalFencesMap.tsx';
 
 const LazyPortalFencesMap = React.lazy(() => import('../components/delivery/PortalFencesMap.tsx'));
@@ -82,7 +83,8 @@ interface PortalJob {
     lng?: number | null;
   };
   requiredTemperature: 'ambient' | 'chilled' | 'frozen';
-  totalUnits: number;
+  unitsCount?: number;
+  totalUnits?: number;
   estimatedWeightKg: number;
   orderSubtotalIQD: number;
   estimatedPayoutIQD: number;
@@ -520,9 +522,29 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
   };
 
   const tempLabel = (temp: 'ambient' | 'chilled' | 'frozen') => {
-    if (temp === 'chilled') return isAr ? 'مبردة (Chilled)' : 'Chilled';
-    if (temp === 'frozen') return isAr ? 'مجمدة (Frozen)' : 'Frozen';
-    return isAr ? 'اعتيادية (Ambient)' : 'Ambient';
+    if (temp === 'chilled') return isAr ? 'مبرد' : 'Chilled';
+    if (temp === 'frozen') return isAr ? 'مجمد' : 'Frozen';
+    return isAr ? 'جاف / اعتيادي' : 'Ambient';
+  };
+
+  const formatAccountStatus = (status?: string) => {
+    if (!status) return '';
+    if (!isAr) return status;
+    const map: Record<string, string> = {
+      active: 'نشط ومعتمد',
+      pending: 'قيد المراجعة',
+      suspended: 'موقوف',
+      rejected: 'مرفوض',
+      archived: 'مؤرشف'
+    };
+    return map[status] || status;
+  };
+
+  const formatVehicleClass = (vc?: string) => {
+    if (!vc) return '';
+    const meta = (VEHICLE_CLASS_LABELS as Record<string, { ar: string; en: string }>)[vc];
+    if (meta) return isAr ? meta.ar : meta.en;
+    return vc;
   };
 
   const renderFenceBadge = (job: PortalJob) => {
@@ -534,27 +556,27 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
         (isAr ? info.myFenceNamesAr : info.myFenceNamesEn)?.join('، ') ||
         info.myFenceNames.join('، ');
       return (
-        <span
+        <div
           data-testid={`portal-job-fence-badge-${job.id}`}
-          className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#EFF7F1] text-[#0B5D32] border border-[#B7DFC4] inline-flex items-center gap-1"
+          className="w-full text-[11px] font-black px-2.5 py-1.5 rounded-xl bg-[#EFF7F1] text-[#0B5D32] border border-[#B7DFC4] flex items-center gap-1.5 leading-snug"
         >
-          <ShieldCheck className="w-3 h-3 shrink-0" />
+          <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
           <span>
             {t.partnerPortalInsideZonePrefix} {names}
           </span>
-        </span>
+        </div>
       );
     }
 
     if (info.status === 'location_missing') {
       return (
-        <span
+        <div
           data-testid={`portal-job-fence-badge-${job.id}`}
-          className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#F4F4EA] text-[#5F7164] border border-[#DCE5DC] inline-flex items-center gap-1"
+          className="w-full text-[11px] font-black px-2.5 py-1.5 rounded-xl bg-[#F4F4EA] text-[#5F7164] border border-[#DCE5DC] flex items-center gap-1.5 leading-snug"
         >
-          <MapPin className="w-3 h-3 shrink-0" />
+          <MapPin className="w-3.5 h-3.5 shrink-0" />
           <span>{t.partnerPortalLocationMissingBadge}</span>
-        </span>
+        </div>
       );
     }
 
@@ -564,15 +586,15 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
       t.partnerPortalOutsideZoneDefault;
 
     return (
-      <span
+      <div
         data-testid={`portal-job-fence-badge-${job.id}`}
-        className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 inline-flex items-center gap-1"
+        className="w-full text-[11px] font-black px-2.5 py-1.5 rounded-xl bg-amber-50 text-amber-800 border border-amber-200 flex items-center gap-1.5 leading-snug"
       >
-        <AlertTriangle className="w-3 h-3 shrink-0" />
+        <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
         <span>
           {t.partnerPortalOutsideZonePrefix} {firstWarn}
         </span>
-      </span>
+      </div>
     );
   };
 
@@ -827,7 +849,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
     >
       {/* Top Compact Sticky Header (Store Canvas Motif) */}
       <header className="sticky top-0 z-30 bg-[#F4F4EA]/95 backdrop-blur-xs border-b border-[#DCE5DC]">
-        <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex items-center justify-between gap-2">
+        <div className="max-w-6xl mx-auto px-3 sm:px-6 py-2.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <div className="w-9 h-9 rounded-xl bg-[#0B5D32] text-[#FFE600] flex items-center justify-center shrink-0">
               {meData.mode === 'platform_driver' ? (
@@ -838,19 +860,13 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 <Truck className="w-5 h-5" />
               )}
             </div>
-            <div className="min-w-0">
-              <div className="text-xs sm:text-sm font-black text-[#142018] truncate">
+            <div className="min-w-0 flex-1">
+              <div className="text-xs sm:text-sm font-black text-[#142018] leading-snug">
                 {accountTitle}
               </div>
-              <div className="flex items-center gap-1.5 text-[11px] text-[#5F7164] flex-wrap">
-                <span dir="ltr" className="font-mono font-black text-[#142018] whitespace-nowrap">
-                  {meData.mode === 'partner'
-                    ? meData.partner?.registrationCode
-                    : meData.driver?.licenseNo}
-                </span>
-                <span>•</span>
+              <div className="flex items-center gap-1.5 text-[11px] text-[#5F7164] flex-wrap mt-0.5">
                 <span
-                  className={`font-black px-2 py-0.5 rounded-full text-[10px] ${
+                  className={`font-black px-2 py-0.5 rounded-full text-[10px] whitespace-nowrap ${
                     meData.mode === 'platform_driver'
                       ? 'bg-amber-50 text-amber-900 border border-amber-200'
                       : 'bg-[#EFF7F1] text-[#0B5D32] border border-[#B7DFC4]'
@@ -868,19 +884,24 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                     ? 'ناقل فردي'
                     : 'Individual Partner'}
                 </span>
+                <span
+                  dir="ltr"
+                  className="font-mono font-black text-[#142018] bg-white border border-[#DCE5DC] px-1.5 py-0.5 rounded-md text-[10px] whitespace-nowrap"
+                >
+                  {meData.mode === 'partner'
+                    ? meData.partner?.registrationCode
+                    : meData.driver?.licenseNo}
+                </span>
                 {meData.partner?.city && (
-                  <>
-                    <span className="hidden sm:inline">•</span>
-                    <span className="hidden sm:inline text-[#5F7164] font-bold">
-                      {meData.partner.city}
-                    </span>
-                  </>
+                  <span className="text-[#5F7164] font-bold text-[11px] whitespace-nowrap">
+                    • {meData.partner.city}
+                  </span>
                 )}
               </div>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center justify-end gap-1.5 sm:gap-2 shrink-0">
             {/* Driver availability toggle */}
             {currentDriver && (
               <button
@@ -888,7 +909,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 disabled={actionBusyId === 'availability'}
                 onClick={handleToggleAvailability}
                 data-testid="partner-availability-toggle"
-                className={`px-3 py-1.5 rounded-full text-[11px] font-black border flex items-center gap-1.5 cursor-pointer transition min-h-[36px] ${
+                className={`px-3 py-1.5 rounded-full text-[11px] font-black border flex items-center gap-1.5 cursor-pointer transition min-h-[34px] sm:min-h-[36px] whitespace-nowrap ${
                   isOnline
                     ? 'bg-[#0B5D32] text-white border-[#0B5D32]'
                     : 'bg-white text-[#5F7164] border-[#DCE5DC]'
@@ -897,10 +918,9 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 <span
                   className={`w-2 h-2 rounded-full ${isOnline ? 'bg-[#FFE600]' : 'bg-[#78897C]'}`}
                 />
-                <span className="hidden sm:inline">
+                <span>
                   {isOnline ? t.partnerPortalOnline : t.partnerPortalOffline}
                 </span>
-                <span className="sm:hidden">{isOnline ? (isAr ? 'متاح' : 'On') : (isAr ? 'متوقف' : 'Off')}</span>
               </button>
             )}
 
@@ -909,7 +929,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               onClick={loadAllPortalData}
               disabled={loadingData}
               title={isAr ? 'تحديث' : 'Refresh'}
-              className="p-2 rounded-full border border-[#DCE5DC] bg-white hover:border-[#0B5D32] text-[#142018] cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+              className="p-2 rounded-full border border-[#DCE5DC] bg-white hover:border-[#0B5D32] text-[#142018] cursor-pointer min-h-[34px] min-w-[34px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center"
             >
               <RefreshCw className={`w-4 h-4 ${loadingData ? 'animate-spin text-[#0B5D32]' : ''}`} />
             </button>
@@ -917,7 +937,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
             <button
               type="button"
               onClick={() => onLanguageChange(isAr ? 'en' : 'ar')}
-              className="px-3 py-1.5 rounded-full border border-[#DCE5DC] bg-white hover:border-[#0B5D32] text-[11px] font-black text-[#142018] cursor-pointer min-h-[36px]"
+              className="px-3 py-1.5 rounded-full border border-[#DCE5DC] bg-white hover:border-[#0B5D32] text-[11px] font-black text-[#142018] cursor-pointer min-h-[34px] sm:min-h-[36px]"
             >
               {isAr ? 'EN' : 'عربي'}
             </button>
@@ -935,7 +955,7 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
               }}
               data-testid="partner-portal-logout-btn"
               title={t.partnerPortalLogoutBtn}
-              className="p-2 rounded-full border border-red-200 bg-white hover:bg-red-50 text-red-700 cursor-pointer min-h-[36px] min-w-[36px] flex items-center justify-center"
+              className="p-2 rounded-full border border-red-200 bg-white hover:bg-red-50 text-red-700 cursor-pointer min-h-[34px] min-w-[34px] sm:min-h-[36px] sm:min-w-[36px] flex items-center justify-center"
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -1259,63 +1279,78 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                       }`}
                     >
                       <div className="space-y-3">
-                        <div className="flex items-start justify-between gap-2">
-                          <div>
-                            <div className="flex items-center gap-1.5 flex-wrap">
-                              <span className="text-xs font-mono font-black text-[#142018]">
-                                {job.id}
-                              </span>
-                              <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-[#EFF7F1] text-[#0B5D32] border border-[#B7DFC4]">
-                                {isAr ? job.zoneNameAr || job.governorateNameAr : job.zoneNameEn || job.governorateNameEn}
-                              </span>
-                              {renderFenceBadge(job)}
-                              {job.paymentMethod === 'cod' ? (
-                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                                  {isAr ? 'تحصيل كاش COD' : 'COD'}
+                        {/* Clean Card Header */}
+                        <div className="space-y-2 pb-2.5 border-b border-[#EFF3EE]">
+                          <div className="flex items-start justify-between gap-2.5">
+                            <div className="min-w-0 space-y-1.5">
+                              <div className="flex items-center gap-1.5 flex-wrap">
+                                <span className="text-xs sm:text-sm font-black text-[#142018]">
+                                  {isAr
+                                    ? job.zoneNameAr || job.governorateNameAr
+                                    : job.zoneNameEn || job.governorateNameEn}
                                 </span>
-                              ) : (
-                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200">
-                                  {isAr ? 'طلب آجل (بدون تحصيل)' : 'Credit (No Cash)'}
+                                <span
+                                  dir="ltr"
+                                  className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#F4F4EA] text-[#5F7164] border border-[#DCE5DC] whitespace-nowrap"
+                                >
+                                  {job.id}
                                 </span>
-                              )}
+                              </div>
+
+                              <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                                <span className="text-[#5F7164] font-bold">
+                                  {isAr ? 'الطلب:' : 'Order:'}
+                                </span>
+                                <span dir="ltr" className="font-mono font-bold text-[#142018] whitespace-nowrap">
+                                  {job.subOrderId}
+                                </span>
+                                {job.paymentMethod === 'cod' ? (
+                                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                                    {isAr ? 'تحصيل كاش COD' : 'COD'}
+                                  </span>
+                                ) : (
+                                  <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-blue-50 text-blue-700 border border-blue-200 whitespace-nowrap">
+                                    {isAr ? 'طلب آجل (بدون تحصيل)' : 'Credit (No Cash)'}
+                                  </span>
+                                )}
+                              </div>
                             </div>
-                            <div className="text-[11px] text-[#5F7164] mt-1 font-mono">
-                              {isAr ? 'الطلب:' : 'Order:'} {job.subOrderId}
+
+                            <div className="shrink-0 bg-[#EFF7F1] border border-[#B7DFC4] rounded-xl px-2.5 py-1.5 text-end">
+                              <div className="text-[10px] text-[#4B6352] font-bold whitespace-nowrap">
+                                {isAr ? 'عائد التوصيل' : 'Est. Payout'}
+                              </div>
+                              <div className="text-xs sm:text-sm font-black text-[#0B5D32] tabular-nums whitespace-nowrap">
+                                {formatCurrency(job.estimatedPayoutIQD, currency, language)}
+                              </div>
                             </div>
                           </div>
 
-                          <div className="text-end shrink-0">
-                            <div className="text-[10px] text-[#5F7164] font-bold">
-                              {isAr ? 'عائد التوصيل المقدر' : 'Est. Payout'}
-                            </div>
-                            <div className="text-sm font-black text-[#0B5D32] tabular-nums">
-                              {formatCurrency(job.estimatedPayoutIQD, currency, language)}
-                            </div>
-                          </div>
+                          {renderFenceBadge(job)}
                         </div>
 
                         {/* Route summary */}
                         <div className="bg-[#F4F4EA] rounded-xl border border-[#DCE5DC] p-3 space-y-2 text-xs">
                           <div className="flex items-start gap-2">
                             <MapPin className="w-3.5 h-3.5 text-blue-700 shrink-0 mt-0.5" />
-                            <div>
+                            <div className="min-w-0">
                               <span className="text-[#5F7164] font-bold">
                                 {isAr ? 'من المستودع: ' : 'Pickup: '}
                               </span>
                               <span className="font-black text-[#142018]">{job.pickup.name}</span>
-                              <div className="text-[11px] text-[#5F7164]">
+                              <div className="text-[11px] text-[#5F7164] mt-0.5">
                                 {job.pickup.city} — {job.pickup.address}
                               </div>
                             </div>
                           </div>
-                          <div className="flex items-start gap-2 pt-1.5 border-t border-dashed border-[#DCE5DC]">
+                          <div className="flex items-start gap-2 pt-2 border-t border-dashed border-[#DCE5DC]">
                             <MapPin className="w-3.5 h-3.5 text-[#0B5D32] shrink-0 mt-0.5" />
-                            <div>
+                            <div className="min-w-0">
                               <span className="text-[#5F7164] font-bold">
                                 {isAr ? 'إلى المتجر: ' : 'Dropoff: '}
                               </span>
                               <span className="font-black text-[#142018]">{job.dropoff.name}</span>
-                              <div className="text-[11px] text-[#5F7164]">
+                              <div className="text-[11px] text-[#5F7164] mt-0.5">
                                 {job.dropoff.city} — {job.dropoff.address}
                               </div>
                             </div>
@@ -1326,23 +1361,25 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                         <div className="grid grid-cols-3 gap-2 text-center text-[11px]">
                           <div className="bg-[#F4F4EA] rounded-xl p-2 border border-[#DCE5DC]">
                             <div className="text-[#5F7164] flex items-center justify-center gap-1">
-                              <Boxes className="w-3 h-3" />
+                              <Boxes className="w-3 h-3 shrink-0" />
                               <span>{isAr ? 'الوحدات' : 'Units'}</span>
                             </div>
-                            <div className="font-black text-[#142018] mt-0.5 tabular-nums">{job.totalUnits}</div>
+                            <div className="font-black text-[#142018] mt-0.5 tabular-nums whitespace-nowrap">
+                              {job.unitsCount ?? job.totalUnits ?? 0} {isAr ? 'وحدة' : 'u'}
+                            </div>
                           </div>
                           <div className="bg-[#F4F4EA] rounded-xl p-2 border border-[#DCE5DC]">
                             <div className="text-[#5F7164] flex items-center justify-center gap-1">
-                              <Snowflake className="w-3 h-3" />
+                              <Snowflake className="w-3 h-3 shrink-0" />
                               <span>{isAr ? 'الحفظ' : 'Temp'}</span>
                             </div>
-                            <div className="font-black text-[#142018] mt-0.5 truncate">
+                            <div className="font-black text-[#142018] mt-0.5">
                               {tempLabel(job.requiredTemperature)}
                             </div>
                           </div>
                           <div className="bg-[#F4F4EA] rounded-xl p-2 border border-[#DCE5DC]">
                             <div className="text-[#5F7164]">{isAr ? 'قيمة الطلب' : 'Order Total'}</div>
-                            <div className="font-black text-[#142018] mt-0.5 tabular-nums">
+                            <div className="font-black text-[#142018] mt-0.5 tabular-nums whitespace-nowrap">
                               {formatCurrency(job.orderSubtotalIQD, currency, language)}
                             </div>
                           </div>
@@ -1498,55 +1535,72 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                       data-testid={`portal-my-job-${job.id}`}
                       className="bg-white rounded-2xl border border-[#DCE5DC] p-4 shadow-2xs space-y-3.5"
                     >
-                      {/* Header Row */}
-                      <div className="flex items-start justify-between gap-2 flex-wrap">
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="text-sm font-mono font-black text-[#142018]">
-                              {job.id}
-                            </span>
-                            <span
-                              className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border ${statusMeta.color}`}
-                            >
-                              {isAr ? statusMeta.ar : statusMeta.en}
-                            </span>
-                            {renderFenceBadge(job)}
-                            {job.paymentMethod === 'cod' && (
-                              <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200">
-                                {isAr
-                                  ? `تحصيل كاش: ${formatCurrency(job.orderSubtotalIQD, currency, language)}`
-                                  : `Collect COD: ${formatCurrency(job.orderSubtotalIQD, currency, language)}`}
+                      {/* Clean Card Header Row */}
+                      <div className="space-y-2.5 pb-2.5 border-b border-[#EFF3EE]">
+                        <div className="flex items-start justify-between gap-2.5">
+                          <div className="min-w-0 space-y-1.5">
+                            <div className="flex items-center gap-1.5 flex-wrap">
+                              <span
+                                className={`text-[11px] font-black px-2.5 py-0.5 rounded-full border whitespace-nowrap ${statusMeta.color}`}
+                              >
+                                {isAr ? statusMeta.ar : statusMeta.en}
                               </span>
-                            )}
+                              <span
+                                dir="ltr"
+                                className="text-[10px] font-mono font-bold px-2 py-0.5 rounded-md bg-[#F4F4EA] text-[#5F7164] border border-[#DCE5DC] whitespace-nowrap"
+                              >
+                                {job.id}
+                              </span>
+                            </div>
+
+                            <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                              <span className="text-[#5F7164] font-bold">
+                                {isAr ? 'رقم الطلب:' : 'Order:'}
+                              </span>
+                              <span dir="ltr" className="font-mono font-bold text-[#142018] whitespace-nowrap">
+                                {job.subOrderId}
+                              </span>
+                              {job.paymentMethod === 'cod' && (
+                                <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-amber-50 text-amber-800 border border-amber-200 whitespace-nowrap">
+                                  {isAr
+                                    ? `تحصيل كاش: ${formatCurrency(job.orderSubtotalIQD, currency, language)}`
+                                    : `Collect COD: ${formatCurrency(job.orderSubtotalIQD, currency, language)}`}
+                                </span>
+                              )}
+                            </div>
                           </div>
-                          <div className="text-xs text-[#5F7164] mt-1">
-                            {isAr ? 'الطلب:' : 'Order:'}{' '}
-                            <span className="font-mono font-bold text-[#142018]">
-                              {job.subOrderId}
-                            </span>
-                            {job.assignedDriverName && (
-                              <>
-                                {' • '}
-                                <span>{job.assignedDriverName}</span>
-                              </>
-                            )}
-                            {job.assignedVehiclePlate && (
-                              <>
-                                {' • '}
-                                <span className="font-mono">{job.assignedVehiclePlate}</span>
-                              </>
-                            )}
+
+                          <div className="shrink-0 bg-[#EFF7F1] border border-[#B7DFC4] rounded-xl px-2.5 py-1.5 text-end">
+                            <div className="text-[10px] text-[#4B6352] font-bold whitespace-nowrap">
+                              {isAr ? 'العائد' : 'Payout'}
+                            </div>
+                            <div className="text-xs sm:text-sm font-black text-[#0B5D32] tabular-nums whitespace-nowrap">
+                              {formatCurrency(job.estimatedPayoutIQD, currency, language)}
+                            </div>
                           </div>
                         </div>
 
-                        <div className="text-end">
-                          <div className="text-[10px] text-[#5F7164] font-bold">
-                            {isAr ? 'العائد' : 'Payout'}
+                        {renderFenceBadge(job)}
+
+                        {(job.assignedDriverName || job.assignedVehiclePlate) && (
+                          <div className="flex items-center gap-1.5 flex-wrap text-[11px]">
+                            {job.assignedDriverName && (
+                              <span className="inline-flex items-center gap-1 bg-[#F4F4EA] border border-[#DCE5DC] rounded-lg px-2 py-1 font-bold text-[#142018]">
+                                <UserCircle2 className="w-3.5 h-3.5 text-[#0B5D32] shrink-0" />
+                                <span>{job.assignedDriverName}</span>
+                              </span>
+                            )}
+                            {job.assignedVehiclePlate && (
+                              <span
+                                dir="ltr"
+                                className="inline-flex items-center gap-1 bg-[#F4F4EA] border border-[#DCE5DC] rounded-lg px-2 py-1 font-mono font-bold text-[#142018] whitespace-nowrap"
+                              >
+                                <Truck className="w-3.5 h-3.5 text-[#0B5D32] shrink-0" />
+                                <span>{job.assignedVehiclePlate}</span>
+                              </span>
+                            )}
                           </div>
-                          <div className="text-sm font-black text-[#0B5D32] tabular-nums">
-                            {formatCurrency(job.estimatedPayoutIQD, currency, language)}
-                          </div>
-                        </div>
+                        )}
                       </div>
 
                       {/* Route Details + Direct Call / Maps */}
@@ -1915,16 +1969,18 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                     <div className="divide-y divide-[#EFF3EE]">
                       {earnings.recentJobs.map((rj) => (
                         <div key={rj.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
-                          <div>
+                          <div className="min-w-0">
                             <div className="font-black text-[#142018]">
                               {rj.pickupName} ← {rj.dropoffName}
                             </div>
-                            <div className="text-[11px] text-[#5F7164] font-mono">
-                              {rj.id} • {rj.subOrderId} • {rj.dropoffCity}
+                            <div className="flex items-center gap-1.5 flex-wrap text-[11px] text-[#5F7164] mt-0.5">
+                              <span>{rj.dropoffCity}</span>
+                              <span>•</span>
+                              <span dir="ltr" className="font-mono">{rj.subOrderId}</span>
                             </div>
                           </div>
                           <div className="text-end shrink-0">
-                            <div className="font-black text-[#0B5D32] tabular-nums">
+                            <div className="font-black text-[#0B5D32] tabular-nums whitespace-nowrap">
                               {formatCurrency(rj.estimatedPayoutIQD, currency, language)}
                             </div>
                             <div className="text-[10px] text-[#5F7164]">
@@ -1950,23 +2006,26 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
 
             {meData.partner && (
               <div className="rounded-2xl bg-[#0B5D32] text-white p-4 space-y-2.5 text-xs shadow-xs">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div className="w-10 h-10 rounded-xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
                       <Truck className="w-5 h-5 text-[#FFE600]" />
                     </div>
                     <div className="min-w-0">
-                      <div className="font-black text-sm text-white truncate">
+                      <div className="font-black text-sm text-white leading-snug">
                         {meData.partner.name}
                       </div>
-                      <div className="text-[#A7F3D0] truncate">
-                        {meData.partner.governorateNameAr} — {meData.partner.city} •{' '}
-                        <span className="font-mono text-[#FFE600]">{meData.partner.registrationCode}</span>
+                      <div className="text-[#A7F3D0] flex items-center gap-1.5 flex-wrap mt-0.5">
+                        <span>{meData.partner.governorateNameAr} — {meData.partner.city}</span>
+                        <span>•</span>
+                        <span dir="ltr" className="font-mono text-[#FFE600] whitespace-nowrap">
+                          {meData.partner.registrationCode}
+                        </span>
                       </div>
                     </div>
                   </div>
-                  <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-[#A7F3D0] border border-white/20 font-black text-[11px] shrink-0">
-                    {meData.partner.accountStatus}
+                  <span className="px-2.5 py-0.5 rounded-full bg-white/15 text-[#A7F3D0] border border-white/20 font-black text-[11px] shrink-0 whitespace-nowrap">
+                    {formatAccountStatus(meData.partner.accountStatus)}
                   </span>
                 </div>
                 <div className="flex flex-wrap gap-1.5 pt-1">
@@ -1993,14 +2052,19 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                     key={d.id}
                     className="p-3 rounded-xl bg-[#F4F4EA] border border-[#DCE5DC] flex items-center justify-between gap-2 text-xs"
                   >
-                    <div>
+                    <div className="min-w-0">
                       <div className="font-black text-[#142018]">{d.name}</div>
-                      <div className="text-[11px] text-[#5F7164] font-mono">
-                        {d.phone} • {d.licenseNo}
+                      <div
+                        dir="ltr"
+                        className="text-[11px] text-[#5F7164] font-mono flex items-center justify-end gap-1.5 flex-wrap mt-0.5"
+                      >
+                        <span className="whitespace-nowrap">{d.phone}</span>
+                        <span>•</span>
+                        <span className="whitespace-nowrap font-bold text-[#142018]">{d.licenseNo}</span>
                       </div>
                     </div>
                     <span
-                      className={`px-2 py-0.5 rounded-full text-[10px] font-black border ${
+                      className={`px-2 py-0.5 rounded-full text-[10px] font-black border shrink-0 whitespace-nowrap ${
                         d.availability === 'offline'
                           ? 'bg-white text-[#5F7164] border-[#DCE5DC]'
                           : 'bg-[#EFF7F1] text-[#0B5D32] border-[#B7DFC4]'
@@ -2022,17 +2086,21 @@ export const DeliveryPartnerPortalView: React.FC<DeliveryPartnerPortalViewProps>
                 {(meData.vehicles || []).map((v) => (
                   <div
                     key={v.id}
-                    className="p-3 rounded-xl bg-[#F4F4EA] border border-[#DCE5DC] space-y-1 text-xs"
+                    className="p-3 rounded-xl bg-[#F4F4EA] border border-[#DCE5DC] space-y-1.5 text-xs"
                   >
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono font-black text-[#142018]">{v.plateNumber}</span>
-                      <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#EFF7F1] text-[#0B5D32] border border-[#B7DFC4]">
-                        {v.vehicleClass}
+                    <div className="flex items-center justify-between gap-2">
+                      <span dir="ltr" className="font-mono font-black text-[#142018] whitespace-nowrap">
+                        {v.plateNumber}
+                      </span>
+                      <span className="text-[10px] font-black px-2 py-0.5 rounded-full bg-[#EFF7F1] text-[#0B5D32] border border-[#B7DFC4] whitespace-nowrap">
+                        {formatVehicleClass(v.vehicleClass)}
                       </span>
                     </div>
                     <div className="text-[11px] text-[#5F7164]">
                       {v.makeModel || v.brandModel || '—'} • {v.capacityUnits} {isAr ? 'وحدة' : 'units'} •{' '}
-                      {(v.temperatureSupport || v.supportedTemperatures || []).join(', ') || '—'}
+                      {(v.temperatureSupport || v.supportedTemperatures || [])
+                        .map((tp: 'ambient' | 'chilled' | 'frozen') => tempLabel(tp))
+                        .join('، ') || '—'}
                     </div>
                   </div>
                 ))}
