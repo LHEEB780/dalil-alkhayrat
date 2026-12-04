@@ -2426,8 +2426,24 @@ apiRouter.get('/store/:storeId/near-expiry', (req: Request, res: Response) => {
       return res.status(404).json({ success: false, message: 'المتجر غير موجود' });
     }
 
-    const modeParam = req.query.mode === 'custom' ? 'custom' : 'month';
+    const rawMonths = req.query.months !== undefined ? Number(req.query.months) : undefined;
+    const modeParam: ExpiryThresholdMode =
+      req.query.mode === 'custom'
+        ? 'custom'
+        : req.query.mode === 'months' || rawMonths !== undefined
+        ? 'months'
+        : 'month';
     const targetDateParam = typeof req.query.targetDate === 'string' ? req.query.targetDate.trim() : undefined;
+
+    if (modeParam === 'months') {
+      const checkMonths = rawMonths ?? 1;
+      if (!Number.isFinite(checkMonths) || checkMonths < 1 || checkMonths > 24) {
+        return res.status(400).json({
+          success: false,
+          message: 'يرجى تحديد مدة صالحة بين 1 و 24 شهراً'
+        });
+      }
+    }
 
     if (modeParam === 'custom' && !isValidIsoDate(targetDateParam)) {
       return res.status(400).json({
@@ -2436,8 +2452,9 @@ apiRouter.get('/store/:storeId/near-expiry', (req: Request, res: Response) => {
       });
     }
 
-    const { mode, referenceDate, cutoffDate } = resolveExpiryCutoffDate({
-      mode: modeParam as ExpiryThresholdMode,
+    const { mode, months, referenceDate, cutoffDate } = resolveExpiryCutoffDate({
+      mode: modeParam,
+      months: rawMonths,
       targetDate: targetDateParam
     });
 
@@ -2445,7 +2462,12 @@ apiRouter.get('/store/:storeId/near-expiry', (req: Request, res: Response) => {
     const alerts: any[] = [];
 
     for (const item of items) {
-      const evaluation = evaluateExpiryStatus(item.expiryDate, { mode, targetDate: cutoffDate, referenceDate });
+      const evaluation = evaluateExpiryStatus(item.expiryDate, {
+        mode,
+        months,
+        targetDate: cutoffDate,
+        referenceDate
+      });
       if (!evaluation || !evaluation.isWithinThreshold) continue;
 
       const retailMatch = findRetailProductByBarcode(item.barcode);
@@ -2513,6 +2535,7 @@ apiRouter.get('/store/:storeId/near-expiry', (req: Request, res: Response) => {
       success: true,
       storeId,
       mode,
+      months,
       referenceDate,
       cutoffDate,
       summary: {
@@ -2675,8 +2698,25 @@ apiRouter.get('/supplier/:supplierId/near-expiry', (req: Request, res: Response)
       return res.status(404).json({ success: false, message: 'المورد غير موجود' });
     }
 
-    const modeParam = req.query.mode === 'custom' ? 'custom' : 'month';
+    const rawMonths = req.query.months !== undefined ? Number(req.query.months) : undefined;
+    const modeParam: ExpiryThresholdMode =
+      req.query.mode === 'custom'
+        ? 'custom'
+        : req.query.mode === 'months' || rawMonths !== undefined
+        ? 'months'
+        : 'month';
     const targetDateParam = typeof req.query.targetDate === 'string' ? req.query.targetDate.trim() : undefined;
+
+    if (modeParam === 'months') {
+      const checkMonths = rawMonths ?? 1;
+      if (!Number.isFinite(checkMonths) || checkMonths < 1 || checkMonths > 24) {
+        return res.status(400).json({
+          success: false,
+          message: 'يرجى تحديد مدة صالحة بين 1 و 24 شهراً'
+        });
+      }
+    }
+
     if (modeParam === 'custom' && !isValidIsoDate(targetDateParam)) {
       return res.status(400).json({
         success: false,
@@ -2684,8 +2724,9 @@ apiRouter.get('/supplier/:supplierId/near-expiry', (req: Request, res: Response)
       });
     }
 
-    const { mode, referenceDate, cutoffDate } = resolveExpiryCutoffDate({
-      mode: modeParam as ExpiryThresholdMode,
+    const { mode, months, referenceDate, cutoffDate } = resolveExpiryCutoffDate({
+      mode: modeParam,
+      months: rawMonths,
       targetDate: targetDateParam
     });
 
@@ -2693,7 +2734,12 @@ apiRouter.get('/supplier/:supplierId/near-expiry', (req: Request, res: Response)
     const alerts: any[] = [];
 
     for (const batch of batches) {
-      const evaluation = evaluateExpiryStatus(batch.expiryDate, { mode, targetDate: cutoffDate, referenceDate });
+      const evaluation = evaluateExpiryStatus(batch.expiryDate, {
+        mode,
+        months,
+        targetDate: cutoffDate,
+        referenceDate
+      });
       if (!evaluation || !evaluation.isWithinThreshold) continue;
 
       const wholesaleMatch = db.offers.find(
@@ -2743,6 +2789,7 @@ apiRouter.get('/supplier/:supplierId/near-expiry', (req: Request, res: Response)
       success: true,
       supplierId,
       mode,
+      months,
       referenceDate,
       cutoffDate,
       summary: {

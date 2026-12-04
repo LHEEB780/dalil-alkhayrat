@@ -14,7 +14,6 @@ import {
   Printer,
   Receipt,
   Search,
-  Send,
   ShoppingBag,
   Wallet,
   X
@@ -1491,46 +1490,49 @@ export const RetailerInvoicesView: React.FC<RetailerInvoicesViewProps> = ({
                         )}
 
                         {/* Direct WhatsApp Share & Print Bar */}
-                        <div className="bg-white rounded-xl border border-[#DCE5DC] p-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                          <div className="flex items-center gap-2 flex-1 min-w-0">
-                            <div className="relative flex-1 min-w-[160px]">
-                              <Phone className="w-3.5 h-3.5 text-[#5F7164] absolute start-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                              <input
-                                type="tel"
-                                dir="ltr"
-                                value={whatsappTargetByInvoice[inv.id] ?? supplierBrand?.phone ?? ''}
-                                onChange={(e) => {
-                                  setWhatsappTargetByInvoice((prev) => ({
-                                    ...prev,
-                                    [inv.id]: e.target.value
-                                  }));
-                                  if (whatsappErrorId === inv.id) setWhatsappErrorId(null);
-                                }}
-                                placeholder="0770 123 4567"
-                                className="w-full min-h-[34px] bg-[#F8FAF7] border border-[#DCE5DC] focus:border-[#0B5D32] rounded-lg ps-8 pe-2.5 text-xs font-mono font-bold focus:outline-hidden"
-                              />
-                            </div>
+                        <div className="bg-white rounded-xl border border-[#DCE5DC] p-3 flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                          <div
+                            dir="ltr"
+                            className="flex items-center gap-2 w-full lg:w-56 xl:w-64 min-h-[40px] bg-[#F8FAF7] border border-[#DCE5DC] focus-within:border-[#0B5D32] focus-within:bg-white rounded-xl px-3 transition"
+                          >
+                            <Phone className="w-4 h-4 text-[#5F7164] shrink-0" />
+                            <input
+                              type="tel"
+                              dir="ltr"
+                              value={whatsappTargetByInvoice[inv.id] ?? supplierBrand?.phone ?? ''}
+                              onChange={(e) => {
+                                setWhatsappTargetByInvoice((prev) => ({
+                                  ...prev,
+                                  [inv.id]: e.target.value
+                                }));
+                                if (whatsappErrorId === inv.id) setWhatsappErrorId(null);
+                              }}
+                              placeholder="0770 123 4567"
+                              aria-label={isAr ? 'رقم واتساب للمشاركة' : 'WhatsApp phone number'}
+                              className="w-full min-w-0 bg-transparent text-xs font-mono font-bold text-[#142018] focus:outline-hidden"
+                            />
+                          </div>
+
+                          <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto lg:justify-end">
                             <button
                               type="button"
                               onClick={() => handleSendInvoiceWhatsApp(inv, supplierBrand?.phone)}
-                              className="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#25D366] hover:bg-[#1FB858] text-white text-[11px] font-black flex items-center gap-1.5 cursor-pointer shrink-0 whitespace-nowrap"
+                              className="flex-1 sm:flex-none min-h-[40px] px-3.5 py-2 rounded-xl bg-[#25D366] hover:bg-[#1FB858] text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition shadow-2xs"
                             >
-                              <MessageCircle className="w-3.5 h-3.5" />
-                              <Send className="w-3 h-3" />
+                              <MessageCircle className="w-4 h-4 shrink-0" />
                               <span>{isAr ? 'مشاركة واتساب' : 'WhatsApp'}</span>
                             </button>
-                          </div>
 
-                          <div className="flex items-center gap-2 shrink-0">
                             <a
                               href={`/api/invoices/${encodeURIComponent(inv.invoiceRef)}/print?lang=${language}`}
                               target="_blank"
                               rel="noopener noreferrer"
-                              className="min-h-[34px] px-3 py-1.5 rounded-lg bg-[#0B5D32] hover:bg-[#084725] text-white text-[11px] font-black flex items-center gap-1 cursor-pointer whitespace-nowrap"
+                              className="flex-1 sm:flex-none min-h-[40px] px-3.5 py-2 rounded-xl bg-[#0B5D32] hover:bg-[#084725] text-white text-xs font-black flex items-center justify-center gap-1.5 cursor-pointer whitespace-nowrap transition shadow-2xs"
                             >
-                              <Printer className="w-3.5 h-3.5" />
+                              <Printer className="w-4 h-4 shrink-0" />
                               <span>{isAr ? 'طباعة' : 'Print'}</span>
                             </a>
+
                             <a
                               href={`/api/invoices/${encodeURIComponent(inv.invoiceRef)}/print?lang=${language}&download=1`}
                               target="_blank"
@@ -1538,15 +1540,16 @@ export const RetailerInvoicesView: React.FC<RetailerInvoicesViewProps> = ({
                               download
                               title={isAr ? 'حفظ الفاتورة' : 'Download invoice'}
                               aria-label={isAr ? 'حفظ الفاتورة' : 'Download invoice'}
-                              className="min-h-[34px] px-2.5 py-1.5 rounded-lg bg-[#F4F4EA] hover:bg-[#E7ECE5] border border-[#DCE5DC] text-[#142018] text-[11px] font-black flex items-center justify-center cursor-pointer whitespace-nowrap"
+                              className="min-h-[40px] w-[40px] sm:w-auto sm:px-3 py-2 rounded-xl bg-[#F4F4EA] hover:bg-[#E7ECE5] border border-[#DCE5DC] text-[#142018] text-xs font-black flex items-center justify-center cursor-pointer whitespace-nowrap shrink-0 transition"
                             >
-                              <Download className="w-3.5 h-3.5" />
+                              <Download className="w-4 h-4 shrink-0" />
                             </a>
+
                             {inv.creditAccountId && onOpenSupplierStatement && inv.payments.length > 0 && (
                               <button
                                 type="button"
                                 onClick={() => onOpenSupplierStatement(inv.creditAccountId!)}
-                                className="text-xs font-black text-[#0B5D32] hover:underline cursor-pointer whitespace-nowrap"
+                                className="w-full sm:w-auto min-h-[40px] px-3 py-2 rounded-xl bg-[#EFF7F1] hover:bg-[#E2F0E5] border border-[#CBE0D0] text-xs font-black text-[#0B5D32] cursor-pointer whitespace-nowrap flex items-center justify-center transition"
                               >
                                 {isAr ? 'كشف الحساب ←' : 'Statement →'}
                               </button>

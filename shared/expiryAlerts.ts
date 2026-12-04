@@ -1,4 +1,4 @@
-export type ExpiryThresholdMode = 'month' | 'custom';
+export type ExpiryThresholdMode = 'month' | 'months' | 'custom';
 
 export type ExpiryUrgency = 'expired' | 'critical' | 'warning' | 'upcoming' | 'safe';
 
@@ -43,6 +43,18 @@ export function addDaysToIsoDate(isoDate: string, days: number): string {
   return `${year}-${month}-${day}`;
 }
 
+export function addMonthsToIsoDate(isoDate: string, months: number): string {
+  const [y, m, d] = isoDate.split('-').map(Number);
+  const totalMonths = y * 12 + (m - 1) + months;
+  const targetYear = Math.floor(totalMonths / 12);
+  const targetMonthIndex = ((totalMonths % 12) + 12) % 12;
+  const maxDay = new Date(Date.UTC(targetYear, targetMonthIndex + 1, 0)).getUTCDate();
+  const targetDay = Math.min(d, maxDay);
+  const month = String(targetMonthIndex + 1).padStart(2, '0');
+  const day = String(targetDay).padStart(2, '0');
+  return `${targetYear}-${month}-${day}`;
+}
+
 export function diffDaysIso(fromIso: string, toIso: string): number {
   const [fy, fm, fd] = fromIso.split('-').map(Number);
   const [ty, tm, td] = toIso.split('-').map(Number);
@@ -53,12 +65,28 @@ export function diffDaysIso(fromIso: string, toIso: string): number {
 
 export function resolveExpiryCutoffDate(options?: {
   mode?: ExpiryThresholdMode;
+  months?: number;
   targetDate?: string;
   referenceDate?: string;
-}): { mode: ExpiryThresholdMode; referenceDate: string; cutoffDate: string } {
+}): { mode: ExpiryThresholdMode; months?: number; referenceDate: string; cutoffDate: string } {
   const referenceDate = isValidIsoDate(options?.referenceDate)
     ? options!.referenceDate!
     : getTodayIsoDate();
+
+  const hasValidMonths =
+    options?.months !== undefined &&
+    Number.isFinite(Number(options.months)) &&
+    Number(options.months) >= 1;
+
+  if (options?.mode === 'months' || (options?.mode !== 'custom' && hasValidMonths)) {
+    const cleanMonths = Math.max(1, Math.min(24, Math.round(Number(options?.months ?? 1))));
+    return {
+      mode: 'months',
+      months: cleanMonths,
+      referenceDate,
+      cutoffDate: addMonthsToIsoDate(referenceDate, cleanMonths)
+    };
+  }
 
   const mode: ExpiryThresholdMode = options?.mode === 'custom' ? 'custom' : 'month';
 
@@ -72,6 +100,7 @@ export function resolveExpiryCutoffDate(options?: {
 
   return {
     mode: 'month',
+    months: 1,
     referenceDate,
     cutoffDate: addDaysToIsoDate(referenceDate, 30)
   };
@@ -81,6 +110,7 @@ export function evaluateExpiryStatus(
   expiryDate?: string,
   options?: {
     mode?: ExpiryThresholdMode;
+    months?: number;
     targetDate?: string;
     referenceDate?: string;
   }

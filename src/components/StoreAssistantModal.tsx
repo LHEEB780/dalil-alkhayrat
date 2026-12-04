@@ -1,63 +1,138 @@
-import React, { useState } from 'react';
-import { X, Sparkles, Send, Bot, User, CheckCircle2, AlertCircle, RefreshCw } from 'lucide-react';
+import React, { useState, useRef, useEffect } from 'react';
+import {
+  X,
+  Send,
+  Bot,
+  User,
+  CheckCircle2,
+  RefreshCw,
+  Calculator
+} from 'lucide-react';
 import { Currency, Language } from '../types/index.ts';
+import { formatCurrency } from '../utils/format.ts';
 
 interface StoreAssistantModalProps {
   isOpen: boolean;
   onClose: () => void;
   currency: Currency;
   language?: Language;
+  storeId?: string;
+  storeName?: string;
+  ownerName?: string;
 }
 
 interface Message {
   sender: 'user' | 'assistant';
   text: string;
-  stats?: any;
+  stats?: {
+    totalSpentThisMonthIQD?: number;
+    totalOutstandingDebtIQD?: number;
+    totalAvailableCreditIQD?: number;
+    lowStockCount?: number;
+    nearExpiryCount?: number;
+  };
   timestamp: string;
+}
+
+interface QuickPromptOption {
+  label: string;
+  question: string;
 }
 
 export const StoreAssistantModal: React.FC<StoreAssistantModalProps> = ({
   isOpen,
   onClose,
-  language = 'ar'
+  currency,
+  language = 'ar',
+  storeId = 'store_almansoor',
+  storeName,
+  ownerName
 }) => {
   const isAr = language === 'ar';
+  const resolvedStoreName =
+    storeName || (isAr ? 'سوبرماركت المنصور المركزي' : 'Al-Mansoor Central Supermarket');
+  const firstOwnerWord = (ownerName || '').trim().split(/\s+/)[0];
+  const greetingPrefix = isAr
+    ? firstOwnerWord
+      ? `أهلاً بك يا ${firstOwnerWord}!`
+      : 'أهلاً بك!'
+    : firstOwnerWord
+    ? `Welcome ${firstOwnerWord}!`
+    : 'Welcome!';
+
   const [inputQuestion, setInputQuestion] = useState('');
   const [loading, setLoading] = useState(false);
   const [messages, setMessages] = useState<Message[]>([
     {
       sender: 'assistant',
       text: isAr
-        ? 'أهلاً بك يا عمار! أنا المستشار المالي والتشغيلي لمتجرك (سوبرماركت المنصور المركزي). جميع الحسابات والمؤشرات المالية تُحسب مباشرة من قاعدة البيانات. كيف أساعدك اليوم في إدارة أرباحك ومخزونك؟'
-        : 'Welcome Ammar! I am the AI Financial & Operational Advisor for your store (Al-Mansoor Central Supermarket). All calculations are queried directly from the database. How can I assist you with your finances and stock today?',
+        ? `${greetingPrefix} أنا المستشار المالي والتشغيلي لمتجر (${resolvedStoreName}). جميع الحسابات والمؤشرات تُستخرج مباشرة من سجل المتجر. كيف أساعدك اليوم في متابعة أرباحك ومخزونك؟`
+        : `${greetingPrefix} I am the financial and operations advisor for (${resolvedStoreName}). All metrics are calculated directly from your store records. How can I help with your margins and stock today?`,
       timestamp: isAr ? 'الآن' : 'Now'
     }
   ]);
 
+  const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, loading]);
+
   if (!isOpen) return null;
 
-  const quickPrompts = isAr ? [
-    'شكد صرفت على مشتريات الجملة هذا الشهر؟',
-    'شنو المواد القريبة من انتهاء الصلاحية هذا الأسبوع؟',
-    'هل عليّ ديون متأخرة أو حسابات ائتمان موقوفة؟',
-    'أي أصناف محتاجة إعادة طلب عاجلة بسبب نفاد المخزون؟'
-  ] : [
-    'How much did I spend on wholesale purchases this month?',
-    'Which items are near expiry this week?',
-    'Do I have any overdue debts or blocked credit lines?',
-    'Which products need urgent reordering due to low stock?'
-  ];
+  const quickPrompts: QuickPromptOption[] = isAr
+    ? [
+        {
+          label: 'مشتريات الشهر',
+          question: 'شكد صرفت على مشتريات الجملة هذا الشهر؟'
+        },
+        {
+          label: 'قرب انتهاء الصلاحية',
+          question: 'شنو المواد القريبة من انتهاء الصلاحية هذا الأسبوع؟'
+        },
+        {
+          label: 'الديون والائتمان',
+          question: 'هل عليّ ديون متأخرة أو حسابات ائتمان موقوفة؟'
+        },
+        {
+          label: 'نواقص المخزون',
+          question: 'أي أصناف محتاجة إعادة طلب عاجلة بسبب نفاد المخزون؟'
+        }
+      ]
+    : [
+        {
+          label: 'Monthly Spend',
+          question: 'How much did I spend on wholesale purchases this month?'
+        },
+        {
+          label: 'Near Expiry',
+          question: 'Which items are near expiry this week?'
+        },
+        {
+          label: 'Debt & Credit',
+          question: 'Do I have any overdue debts or blocked credit lines?'
+        },
+        {
+          label: 'Low Stock',
+          question: 'Which products need urgent reordering due to low stock?'
+        }
+      ];
 
   const handleAsk = async (questionText: string) => {
     if (!questionText.trim() || loading) return;
 
+    const nowLabel = new Date().toLocaleTimeString(isAr ? 'ar-IQ' : 'en-US', {
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+
     const userMsg: Message = {
       sender: 'user',
       text: questionText,
-      timestamp: new Date().toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })
+      timestamp: nowLabel
     };
 
-    setMessages(prev => [...prev, userMsg]);
+    setMessages((prev) => [...prev, userMsg]);
     setInputQuestion('');
     setLoading(true);
 
@@ -66,31 +141,38 @@ export const StoreAssistantModal: React.FC<StoreAssistantModalProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          storeId: 'store_almansoor',
+          storeId,
           question: questionText
         })
       });
 
       const data = await res.json();
       if (!res.ok || !data.success) {
-        throw new Error(data.message || 'فشلت معالجة الاستفسار');
+        throw new Error(
+          data.message || (isAr ? 'فشلت معالجة الاستفسار' : 'Failed to process request')
+        );
       }
 
       const assistantMsg: Message = {
         sender: 'assistant',
         text: data.data.answer,
         stats: data.data.calculatedStats,
-        timestamp: new Date().toLocaleTimeString('ar-IQ', { hour: '2-digit', minute: '2-digit' })
+        timestamp: new Date().toLocaleTimeString(isAr ? 'ar-IQ' : 'en-US', {
+          hour: '2-digit',
+          minute: '2-digit'
+        })
       };
 
-      setMessages(prev => [...prev, assistantMsg]);
+      setMessages((prev) => [...prev, assistantMsg]);
     } catch (err: any) {
-      setMessages(prev => [
+      setMessages((prev) => [
         ...prev,
         {
           sender: 'assistant',
-          text: `عذراً، حدث خطأ أثناء جلب المؤشرات: ${err.message}`,
-          timestamp: 'الآن'
+          text: isAr
+            ? `عذراً، تعذر جلب المؤشرات حالياً: ${err.message}`
+            : `Sorry, could not retrieve store metrics: ${err.message}`,
+          timestamp: isAr ? 'الآن' : 'Now'
         }
       ]);
     } finally {
@@ -99,112 +181,179 @@ export const StoreAssistantModal: React.FC<StoreAssistantModalProps> = ({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-xs p-4">
-      <div className="bg-white rounded-2xl max-w-2xl w-full h-[85vh] flex flex-col shadow-2xl overflow-hidden border border-[#E5E7EB]">
-        
-        {/* Header */}
-        <div className="p-4 border-b border-[#E5E7EB] bg-gradient-to-r from-emerald-900 to-[#00A046] text-white flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 rounded-xl bg-white/10 backdrop-blur-xs flex items-center justify-center border border-white/20">
-              <Sparkles className="w-5 h-5 text-amber-300 animate-pulse" />
+    <div
+      dir={isAr ? 'rtl' : 'ltr'}
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/55 backdrop-blur-xs p-3 sm:p-4 font-brand"
+    >
+      <div className="bg-[#F4F4EA] rounded-3xl max-w-2xl w-full h-[88vh] sm:h-[84vh] flex flex-col shadow-2xl overflow-hidden border border-[#DCE5DC]">
+        {/* Store-Branded Header */}
+        <div className="px-4 py-3.5 sm:px-5 sm:py-4 bg-[#0B5D32] text-white flex items-center justify-between gap-3 shrink-0">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-11 h-11 rounded-2xl bg-white/15 border border-white/20 flex items-center justify-center shrink-0">
+              <Calculator className="w-5 h-5 text-[#FFE600]" />
             </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="font-bold text-sm sm:text-base">المساعد المالي والتشغيلي للمتجر</h3>
-                <span className="text-[10px] bg-white/20 px-2 py-0.5 rounded-full font-mono">
-                  Gemini 3.8 Flash
-                </span>
-              </div>
-              <p className="text-xs text-emerald-100 mt-0.5">
-                حسابات قاعدة البيانات الدقيقة + استشارات الذكاء الاصطناعي
+            <div className="min-w-0">
+              <h3 className="font-black text-sm sm:text-base text-white leading-snug truncate">
+                {isAr ? 'المستشار المالي للمتجر' : 'Store Financial Advisor'}
+              </h3>
+              <p className="text-[11px] sm:text-xs text-[#A7F3D0] mt-0.5 truncate">
+                {resolvedStoreName} · {isAr ? 'حسابات مباشرة من سجل المتجر' : 'Live store ledger & stock insights'}
               </p>
             </div>
           </div>
+
           <button
+            type="button"
             onClick={onClose}
-            className="p-2 text-white/80 hover:text-white rounded-lg hover:bg-white/10 transition"
+            aria-label={isAr ? 'إغلاق' : 'Close'}
+            className="min-h-[44px] min-w-[44px] rounded-xl bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition cursor-pointer shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        {/* Quick Suggestion Chips */}
-        <div className="bg-[#F7F8FA] p-3 border-b border-[#E5E7EB] overflow-x-auto scrollbar-none flex items-center gap-2">
-          <span className="text-[11px] font-bold text-[#6B7280] whitespace-nowrap">أسئلة سريعة:</span>
-          {quickPrompts.map((q, idx) => (
-            <button
-              key={idx}
-              onClick={() => handleAsk(q)}
-              className="text-xs bg-white border border-[#E5E7EB] hover:border-[#00A046] hover:text-[#00A046] px-3 py-1.5 rounded-full text-[#1F2328] whitespace-nowrap transition cursor-pointer shadow-2xs"
-            >
-              {q}
-            </button>
-          ))}
+        {/* Quick Questions Toolbar */}
+        <div className="bg-white px-4 py-3 border-b border-[#DCE5DC] shrink-0 space-y-2">
+          <div className="text-[11px] font-bold text-[#5F7164]">
+            {isAr ? 'أسئلة سريعة' : 'Quick Questions'}
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {quickPrompts.map((item, idx) => (
+              <button
+                key={idx}
+                type="button"
+                disabled={loading}
+                onClick={() => handleAsk(item.question)}
+                className="min-h-[38px] px-3 py-1.5 rounded-xl bg-[#F4F4EA] hover:bg-[#EFF7F1] border border-[#DCE5DC] hover:border-[#0B5D32] text-xs font-bold text-[#142018] hover:text-[#0B5D32] whitespace-nowrap transition cursor-pointer disabled:opacity-50"
+              >
+                {item.label}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Messages Stream */}
-        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-gray-50/50">
-          {messages.map((msg, i) => (
-            <div
-              key={i}
-              className={`flex gap-3 ${msg.sender === 'user' ? 'flex-row-reverse' : 'flex-row'}`}
-            >
+        <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-[#F4F4EA]">
+          {messages.map((msg, i) => {
+            const isUser = msg.sender === 'user';
+            return (
               <div
-                className={`w-8 h-8 rounded-full flex items-center justify-center shrink-0 ${
-                  msg.sender === 'user'
-                    ? 'bg-[#1F2328] text-white'
-                    : 'bg-[#00A046] text-white shadow-xs'
+                key={i}
+                className={`flex items-start gap-2.5 sm:gap-3 ${
+                  isUser ? 'flex-row-reverse' : 'flex-row'
                 }`}
               >
-                {msg.sender === 'user' ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
-              </div>
-
-              <div
-                className={`max-w-[85%] rounded-2xl p-4 text-xs sm:text-sm leading-relaxed shadow-xs ${
-                  msg.sender === 'user'
-                    ? 'bg-[#00A046] text-white rounded-tr-xs'
-                    : 'bg-white text-[#1F2328] border border-[#E5E7EB] rounded-tl-xs'
-                }`}
-              >
-                <div className="whitespace-pre-line font-normal">{msg.text}</div>
-
-                {/* Render database verifiable facts card if present */}
-                {msg.stats && (
-                  <div className="mt-3 pt-3 border-t border-gray-200/60 bg-[#F7F8FA] rounded-xl p-3 text-xs space-y-1.5 text-gray-700">
-                    <div className="flex items-center gap-1.5 font-bold text-[#00A046]">
-                      <CheckCircle2 className="w-3.5 h-3.5" />
-                      <span>مؤشرات موثقة من قاعدة بيانات سوق الجملة:</span>
-                    </div>
-                    <div className="grid grid-cols-2 gap-2 pt-1 font-mono text-[11px]">
-                      <div>مشتريات الشهر: {Number(msg.stats.totalSpentThisMonthIQD).toLocaleString()} د.ع</div>
-                      <div>الديون الآجلة: {Number(msg.stats.totalOutstandingDebtIQD).toLocaleString()} د.ع</div>
-                      <div>سقف الائتمان المتاح: {Number(msg.stats.totalAvailableCreditIQD).toLocaleString()} د.ع</div>
-                      <div>أصناف منخفضة: {msg.stats.lowStockCount}</div>
-                    </div>
-                  </div>
-                )}
-
                 <div
-                  className={`text-[10px] mt-1.5 text-right ${
-                    msg.sender === 'user' ? 'text-emerald-200' : 'text-gray-400'
+                  className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${
+                    isUser
+                      ? 'bg-[#142018] text-white'
+                      : 'bg-[#0B5D32] text-[#FFE600]'
                   }`}
                 >
-                  {msg.timestamp}
+                  {isUser ? <User className="w-4 h-4" /> : <Bot className="w-4 h-4" />}
+                </div>
+
+                <div
+                  className={`max-w-[85%] rounded-2xl p-3.5 sm:p-4 text-xs sm:text-sm leading-relaxed ${
+                    isUser
+                      ? 'bg-[#0B5D32] text-white'
+                      : 'bg-white text-[#142018] border border-[#DCE5DC]'
+                  }`}
+                >
+                  <div className="whitespace-pre-line font-normal">{msg.text}</div>
+
+                  {/* Verified Store Ledger Facts */}
+                  {msg.stats && (
+                    <div className="mt-3 pt-3 border-t border-[#DCE5DC] space-y-2.5 text-xs">
+                      <div className="flex items-center gap-1.5 font-black text-[#0B5D32]">
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                        <span>
+                          {isAr
+                            ? 'مؤشرات موثقة من سجل المتجر'
+                            : 'Verified Store Metrics'}
+                        </span>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-2 text-[11px] sm:text-xs">
+                        <div>
+                          <div className="text-[#5F7164] font-semibold">
+                            {isAr ? 'مشتريات الشهر' : 'Monthly Spend'}
+                          </div>
+                          <div className="font-mono tabular-nums font-black text-[#142018] mt-0.5">
+                            {formatCurrency(
+                              Number(msg.stats.totalSpentThisMonthIQD) || 0,
+                              currency,
+                              language
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="text-[#5F7164] font-semibold">
+                            {isAr ? 'الديون الآجلة' : 'Outstanding Debt'}
+                          </div>
+                          <div className="font-mono tabular-nums font-black text-[#142018] mt-0.5">
+                            {formatCurrency(
+                              Number(msg.stats.totalOutstandingDebtIQD) || 0,
+                              currency,
+                              language
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="text-[#5F7164] font-semibold">
+                            {isAr ? 'الائتمان المتاح' : 'Available Credit'}
+                          </div>
+                          <div className="font-mono tabular-nums font-black text-[#0B5D32] mt-0.5">
+                            {formatCurrency(
+                              Number(msg.stats.totalAvailableCreditIQD) || 0,
+                              currency,
+                              language
+                            )}
+                          </div>
+                        </div>
+
+                        <div>
+                          <div className="text-[#5F7164] font-semibold">
+                            {isAr ? 'أصناف منخفضة' : 'Low Stock Items'}
+                          </div>
+                          <div className="font-mono tabular-nums font-black text-[#142018] mt-0.5">
+                            {Number(msg.stats.lowStockCount) || 0}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  <div
+                    className={`text-[10px] mt-2 text-end tabular-nums ${
+                      isUser ? 'text-[#A7F3D0]' : 'text-[#5F7164]'
+                    }`}
+                  >
+                    {msg.timestamp}
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            );
+          })}
 
           {loading && (
-            <div className="flex items-center gap-2 text-xs text-[#00A046] bg-white border border-[#E5E7EB] rounded-xl p-3 max-w-xs shadow-xs">
-              <RefreshCw className="w-4 h-4 animate-spin" />
-              <span>جاري استعلام مؤشرات قاعدة البيانات وصياغة النصيحة...</span>
+            <div className="flex items-center gap-2.5 text-xs font-bold text-[#0B5D32] bg-white border border-[#DCE5DC] rounded-2xl px-4 py-3 max-w-xs">
+              <RefreshCw className="w-4 h-4 animate-spin shrink-0" />
+              <span>
+                {isAr
+                  ? 'جاري مراجعة أرقام المتجر وإعداد التوصية...'
+                  : 'Checking store records and preparing advice...'}
+              </span>
             </div>
           )}
+
+          <div ref={messagesEndRef} />
         </div>
 
         {/* Input Bar */}
-        <div className="p-3 border-t border-[#E5E7EB] bg-white">
+        <div className="p-3 sm:p-4 border-t border-[#DCE5DC] bg-white shrink-0">
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -216,19 +365,23 @@ export const StoreAssistantModal: React.FC<StoreAssistantModalProps> = ({
               type="text"
               value={inputQuestion}
               onChange={(e) => setInputQuestion(e.target.value)}
-              placeholder="اسأل المستشار: كم أنفقت؟ ما الذي ينتهي هذا الأسبوع؟ كيف أخفض مصاريفي؟"
-              className="flex-1 bg-[#F7F8FA] border border-[#E5E7EB] rounded-xl px-4 py-2.5 text-xs sm:text-sm text-[#1F2328] focus:bg-white focus:outline-hidden focus:ring-2 focus:ring-[#00A046]"
+              placeholder={
+                isAr
+                  ? 'اسأل عن المشتريات، الديون، أو الصلاحية...'
+                  : 'Ask about spending, credit, or stock...'
+              }
+              className="flex-1 min-h-[44px] bg-[#F4F4EA] border border-[#DCE5DC] focus:border-[#0B5D32] focus:bg-white rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[#142018] placeholder:text-[#5F7164] focus:outline-hidden focus:ring-2 focus:ring-[#0B5D32]/15 transition"
             />
             <button
               type="submit"
               disabled={loading || !inputQuestion.trim()}
-              className="p-2.5 bg-[#00A046] text-white rounded-xl hover:bg-[#008a3c] disabled:bg-gray-300 transition shadow-xs"
+              aria-label={isAr ? 'إرسال' : 'Send'}
+              className="min-h-[44px] min-w-[44px] px-3.5 bg-[#0B5D32] hover:bg-[#084726] disabled:bg-[#DCE5DC] disabled:text-[#5F7164] text-white rounded-xl flex items-center justify-center transition cursor-pointer shrink-0"
             >
-              <Send className="w-4 h-4 rotate-180" />
+              <Send className={`w-4 h-4 ${isAr ? 'rotate-180' : ''}`} />
             </button>
           </form>
         </div>
-
       </div>
     </div>
   );

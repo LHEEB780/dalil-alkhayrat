@@ -537,8 +537,11 @@ export const VanInvoiceModal: React.FC<VanInvoiceModalProps> = ({
             </div>
 
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
-              <div className="relative flex-1">
-                <Phone className="w-3.5 h-3.5 text-[#5F7164] absolute start-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <div
+                dir="ltr"
+                className="flex items-center gap-2 flex-1 min-h-[40px] bg-white border border-[#BCE3C9] focus-within:border-[#0B5D32] rounded-xl px-3 transition"
+              >
+                <Phone className="w-3.5 h-3.5 text-[#5F7164] shrink-0" />
                 <input
                   type="tel"
                   dir="ltr"
@@ -548,7 +551,7 @@ export const VanInvoiceModal: React.FC<VanInvoiceModalProps> = ({
                     if (phoneError) setPhoneError(null);
                   }}
                   placeholder="0770 123 4567"
-                  className="w-full min-h-[40px] bg-white border border-[#BCE3C9] focus:border-[#0B5D32] rounded-xl ps-9 pe-3 py-2 text-xs font-mono font-bold text-[#142018] focus:outline-hidden"
+                  className="w-full min-w-0 bg-transparent py-2 text-xs font-mono font-bold text-[#142018] focus:outline-hidden"
                 />
               </div>
 

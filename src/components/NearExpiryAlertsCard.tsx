@@ -21,14 +21,19 @@ import {
   NearExpiryAlertItem
 } from '../types/index.ts';
 import { formatCurrency } from '../utils/format.ts';
-import {
-  addDaysToIsoDate,
-  ExpiryThresholdMode,
-  getTodayIsoDate,
-  isValidIsoDate
-} from '../../shared/expiryAlerts.ts';
 
 export type NearExpiryModeContext = 'accountant_profile' | 'retail_store' | 'wholesale_supplier';
+
+const MONTH_WINDOW_OPTIONS = [
+  { months: 1, labelAr: 'شهر', labelEn: '1 mo' },
+  { months: 2, labelAr: 'شهرين', labelEn: '2 mos' },
+  { months: 3, labelAr: '3 أشهر', labelEn: '3 mos' },
+  { months: 4, labelAr: '4 أشهر', labelEn: '4 mos' },
+  { months: 5, labelAr: '5 أشهر', labelEn: '5 mos' },
+  { months: 6, labelAr: '6 أشهر', labelEn: '6 mos' },
+  { months: 9, labelAr: '9 أشهر', labelEn: '9 mos' },
+  { months: 12, labelAr: 'سنة', labelEn: '12 mos' }
+];
 
 interface NearExpirySummary {
   nearExpiryCount: number;
@@ -66,10 +71,7 @@ export const NearExpiryAlertsCard: React.FC<NearExpiryAlertsCardProps> = ({
   const isAr = language === 'ar';
   const isSupplierContext = modeContext === 'wholesale_supplier';
 
-  const [thresholdMode, setThresholdMode] = useState<ExpiryThresholdMode>('month');
-  const [customTargetDate, setCustomTargetDate] = useState<string>(() =>
-    addDaysToIsoDate(getTodayIsoDate(), 60)
-  );
+  const [monthsAhead, setMonthsAhead] = useState<number>(1);
   const [alerts, setAlerts] = useState<NearExpiryAlertItem[]>([]);
   const [cutoffDate, setCutoffDate] = useState<string>('');
   const [summary, setSummary] = useState<NearExpirySummary>({
@@ -99,20 +101,13 @@ export const NearExpiryAlertsCard: React.FC<NearExpiryAlertsCardProps> = ({
   const [submittingConvert, setSubmittingConvert] = useState<boolean>(false);
 
   const loadAlerts = useCallback(async () => {
-    if (thresholdMode === 'custom' && !isValidIsoDate(customTargetDate)) {
-      setErrorMsg(
-        isAr ? 'يرجى تحديد تاريخ صحيح لتصفية الصلاحية' : 'Please select a valid target date'
-      );
-      return;
-    }
-
     setLoading(true);
     setErrorMsg(null);
     try {
-      const params = new URLSearchParams({ mode: thresholdMode });
-      if (thresholdMode === 'custom') {
-        params.set('targetDate', customTargetDate);
-      }
+      const params = new URLSearchParams({
+        mode: 'months',
+        months: String(monthsAhead)
+      });
       const endpoint = isSupplierContext
         ? `/api/supplier/${encodeURIComponent(supplierId)}/near-expiry?${params.toString()}`
         : `/api/store/${encodeURIComponent(storeId)}/near-expiry?${params.toString()}`;
@@ -135,7 +130,7 @@ export const NearExpiryAlertsCard: React.FC<NearExpiryAlertsCardProps> = ({
     } finally {
       setLoading(false);
     }
-  }, [thresholdMode, customTargetDate, isSupplierContext, supplierId, storeId, isAr, onCountChange]);
+  }, [monthsAhead, isSupplierContext, supplierId, storeId, isAr, onCountChange]);
 
   useEffect(() => {
     loadAlerts();
@@ -269,18 +264,21 @@ export const NearExpiryAlertsCard: React.FC<NearExpiryAlertsCardProps> = ({
       ? 'تنبيهات المنتجات قريبة انتهاء الصلاحية وتحويلها للعروض'
       : 'Near-Expiry Inventory Alerts & Offer Conversion';
 
+  const activeMonthOption =
+    MONTH_WINDOW_OPTIONS.find((opt) => opt.months === monthsAhead) || MONTH_WINDOW_OPTIONS[0];
+
   const headingSubtitle =
     modeContext === 'retail_store'
       ? isAr
-        ? 'راقب صلاحية مخزون السوبرماركت قبل موعدها بشهر أو بتاريخ مخصص وحوّلها فوراً لعروض المتجر'
-        : 'Monitor store stock 1 month ahead or by custom cutoff date and convert straight into storefront promos'
+        ? 'راقب صلاحية مخزون السوبرماركت قبل انتهائها بشهر أو عدة أشهر وحوّلها فوراً لعروض المتجر'
+        : 'Monitor store stock 1 to 12 months before expiry and convert straight into storefront promos'
       : modeContext === 'wholesale_supplier'
       ? isAr
-        ? 'رصد دفعات المورد قبل انتهاء الصلاحية بشهر أو بتاريخ مخصص لطرحها فوراً في تصفيات الجملة'
-        : 'Track supplier batches 1 month before expiry or by custom date and push directly to B2B clearance'
+        ? 'رصد دفعات المورد قبل انتهاء الصلاحية بشهر أو عدة أشهر لطرحها فوراً في تصفيات الجملة'
+        : 'Track supplier batches 1 to 12 months before expiry and push directly to B2B clearance'
       : isAr
-      ? 'رصد تلقائي للمخزون الحالي قبل انتهاء الصلاحية بشهر أو بتاريخ محدد مع تحويل فوري لعروض التجزئة والجملة'
-      : 'Live inventory screening 1 month ahead or by custom date with instant conversion to retail & wholesale offers';
+      ? 'رصد تلقائي للمخزون الحالي قبل انتهاء الصلاحية بشهر أو عدة أشهر مع تحويل فوري لعروض التجزئة والجملة'
+      : 'Live inventory screening 1 to 12 months before expiry with instant conversion to retail & wholesale offers';
 
   return (
     <div
@@ -288,12 +286,12 @@ export const NearExpiryAlertsCard: React.FC<NearExpiryAlertsCardProps> = ({
       className="bg-white rounded-2xl border border-[#DCE5DC] p-4 sm:p-5 space-y-4 shadow-[0_2px_10px_rgba(11,93,50,0.04)]"
     >
       {/* Header & Controls */}
-      <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-[#DCE5DC] pb-3.5">
+      <div className="flex flex-col gap-3 border-b border-[#DCE5DC] pb-3.5">
         <div className="flex items-start gap-3 min-w-0">
           <div className="w-10 h-10 rounded-xl bg-amber-50 border border-amber-200 text-amber-700 flex items-center justify-center shrink-0">
             <AlertTriangle className="w-5 h-5" />
           </div>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <h3 className="text-sm sm:text-base font-black text-[#142018]">
                 {headingTitle}
@@ -311,56 +309,51 @@ export const NearExpiryAlertsCard: React.FC<NearExpiryAlertsCardProps> = ({
           </div>
         </div>
 
-        {/* Threshold Mode Selector: 1 Month vs Custom User Date */}
-        <div className="flex flex-wrap items-center gap-2 shrink-0">
-          <div className="inline-flex items-center bg-[#F4F4EA] border border-[#DCE5DC] p-1 rounded-xl text-xs">
+        {/* Threshold Window Selector: 1, 2, 3, 4... months before expiry */}
+        <div className="flex flex-col gap-2 w-full">
+          <div className="flex items-center justify-between gap-2 w-full">
+            <span className="text-[11px] font-black text-[#3D5244] flex items-center gap-1.5">
+              <Calendar className="w-3.5 h-3.5 text-[#0B5D32] shrink-0" />
+              <span>
+                {isAr ? 'فترة الفحص قبل انتهاء الصلاحية بـ:' : 'Screen before expiry:'}
+              </span>
+            </span>
+
             <button
               type="button"
-              data-testid="expiry-mode-month"
-              onClick={() => setThresholdMode('month')}
-              className={`px-3 py-1.5 rounded-lg font-black transition cursor-pointer whitespace-nowrap ${
-                thresholdMode === 'month'
-                  ? 'bg-[#0B5D32] text-white shadow-2xs'
-                  : 'text-[#3D5244] hover:text-[#142018]'
-              }`}
+              onClick={loadAlerts}
+              title={isAr ? 'تحديث بيانات المخزون' : 'Refresh'}
+              className="min-h-[34px] px-2.5 rounded-xl bg-[#F4F4EA] hover:bg-[#EBF4EE] border border-[#DCE5DC] text-[#0B5D32] text-[11px] font-black flex items-center gap-1.5 transition cursor-pointer shrink-0"
             >
-              {isAr ? 'قبل الموعد بشهر (30 يوماً)' : '1 Month Ahead (30d)'}
-            </button>
-            <button
-              type="button"
-              data-testid="expiry-mode-custom"
-              onClick={() => setThresholdMode('custom')}
-              className={`px-3 py-1.5 rounded-lg font-black transition cursor-pointer whitespace-nowrap ${
-                thresholdMode === 'custom'
-                  ? 'bg-[#0B5D32] text-white shadow-2xs'
-                  : 'text-[#3D5244] hover:text-[#142018]'
-              }`}
-            >
-              {isAr ? 'تاريخ يحدده المستخدم' : 'Custom Date'}
+              <RefreshCw className={`w-3.5 h-3.5 ${loading ? 'animate-spin' : ''}`} />
+              <span>{isAr ? 'تحديث' : 'Refresh'}</span>
             </button>
           </div>
 
-          {thresholdMode === 'custom' && (
-            <div className="flex items-center gap-1.5">
-              <input
-                type="date"
-                data-testid="expiry-custom-date-input"
-                value={customTargetDate}
-                onChange={(e) => setCustomTargetDate(e.target.value)}
-                dir="ltr"
-                className="min-h-[36px] px-2.5 py-1 rounded-xl bg-[#F4F4EA] border border-[#DCE5DC] text-xs font-mono font-bold text-[#142018] focus:bg-white focus:border-[#0B5D32] outline-none"
-              />
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={loadAlerts}
-            title={isAr ? 'تحديث بيانات المخزون' : 'Refresh'}
-            className="w-9 h-9 rounded-xl bg-[#F4F4EA] hover:bg-[#EBF4EE] border border-[#DCE5DC] text-[#0B5D32] flex items-center justify-center transition cursor-pointer"
+          <div
+            role="group"
+            aria-label={isAr ? 'مدة الفحص قبل انتهاء الصلاحية' : 'Expiry screening window in months'}
+            className="grid grid-cols-4 sm:flex sm:flex-wrap items-center gap-1 bg-[#F4F4EA] border border-[#DCE5DC] p-1 rounded-xl text-xs w-full"
           >
-            <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
-          </button>
+            {MONTH_WINDOW_OPTIONS.map((opt) => {
+              const isActive = monthsAhead === opt.months;
+              return (
+                <button
+                  key={opt.months}
+                  type="button"
+                  data-testid={`expiry-months-${opt.months}`}
+                  onClick={() => setMonthsAhead(opt.months)}
+                  className={`min-h-[34px] px-2.5 py-1.5 rounded-lg font-black transition cursor-pointer whitespace-nowrap text-center ${
+                    isActive
+                      ? 'bg-[#0B5D32] text-white shadow-2xs'
+                      : 'text-[#3D5244] hover:bg-white/60 hover:text-[#142018]'
+                  }`}
+                >
+                  {isAr ? opt.labelAr : opt.labelEn}
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
 
@@ -391,11 +384,14 @@ export const NearExpiryAlertsCard: React.FC<NearExpiryAlertsCardProps> = ({
 
         <div className="bg-[#FAFBF6] border border-[#DCE5DC] rounded-xl p-3">
           <span className="text-[10.5px] text-[#5F7164] block">
-            {isAr ? 'موعد الفحص النشط' : 'Active Cutoff'}
+            {isAr ? 'نطاق الفحص النشط' : 'Active Window'}
           </span>
-          <strong className="text-xs sm:text-sm font-black font-mono text-[#0B5D32] block mt-1 tabular-nums" dir="ltr">
-            {cutoffDate || '—'}
+          <strong className="text-xs font-black text-[#0B5D32] block mt-0.5">
+            {isAr ? `قبل ${activeMonthOption.labelAr}` : `${activeMonthOption.labelEn} ahead`}
           </strong>
+          <span className="text-[10.5px] font-mono font-bold text-[#5F7164] block mt-0.5 tabular-nums" dir="ltr">
+            {cutoffDate ? `≤ ${cutoffDate}` : '—'}
+          </span>
         </div>
 
         <div className="bg-[#FAFBF6] border border-[#DCE5DC] rounded-xl p-3">
@@ -467,13 +463,13 @@ export const NearExpiryAlertsCard: React.FC<NearExpiryAlertsCardProps> = ({
           <CheckCircle2 className="w-8 h-8 text-[#0B5D32] mx-auto" />
           <div className="text-xs font-black text-[#142018]">
             {isAr
-              ? 'لا توجد منتجات قريبة الانتهاء ضمن التاريخ المحدد'
-              : 'No near-expiry products found within the selected date'}
+              ? `لا توجد منتجات قريبة الانتهاء خلال ${activeMonthOption.labelAr}`
+              : `No near-expiry products found within ${activeMonthOption.labelEn}`}
           </div>
           <p className="text-[11px] text-[#5F7164]">
             {isAr
-              ? 'يمكنك اختيار "تاريخ يحدده المستخدم" لتوسيع فترة الفحص للأشهر القادمة.'
-              : 'Switch to Custom Date to scan further ahead.'}
+              ? 'يمكنك اختيار مدة أطول (شهرين، 3 أو 4 أشهر...) لتوسيع فترة الفحص للأشهر القادمة.'
+              : 'Select a longer window (2, 3, 4+ months) to scan further ahead.'}
           </p>
         </div>
       ) : (

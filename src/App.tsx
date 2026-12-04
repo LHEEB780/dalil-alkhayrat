@@ -1277,6 +1277,9 @@ export default function App() {
           onClose={() => setIsAssistantOpen(false)}
           currency={currency}
           language={language}
+          storeId={userSession?.entityId || 'store_almansoor'}
+          storeName={userSession?.entityName}
+          ownerName={userSession?.name}
         />
       )}
 
