@@ -84,13 +84,14 @@ export const Header: React.FC<HeaderProps> = ({
   const isCashierUser = userSession?.role === 'cashier';
   const isAccountantUser = userSession?.role === 'accountant';
   const isDriverUser = userSession?.role === 'driver';
+  const isSupplierUser = userSession?.role === 'supplier';
   const isB2CWorkspace = isStoreUser && workspaceMode === 'b2c';
 
   return (
-    <header className="sticky top-0 z-40 w-full max-w-full bg-white border-b border-[#E5E7EB] shadow-xs overflow-x-clip">
+    <header className="sticky top-0 z-40 w-full max-w-full bg-white border-b border-[#DCE5DC] shadow-xs overflow-x-clip">
       
-      {/* Top Wholesale Promo Banner — Shown ONLY in B2B Wholesale mode (never for B2C, Cashier, Accountant, or Driver DSD) */}
-      {!isB2CWorkspace && !isCashierUser && !isAccountantUser && !isDriverUser && (
+      {/* Top Wholesale Promo Banner — Shown ONLY in Buyer B2B Wholesale mode (never for Supplier, B2C, Cashier, Accountant, or Driver DSD) */}
+      {!isB2CWorkspace && !isCashierUser && !isAccountantUser && !isDriverUser && !isSupplierUser && (
         <div className="bg-[#FFE600] text-[#221F1F] py-1.5 px-3 sm:px-4 text-xs font-bold text-center flex items-center justify-center gap-2 border-b border-yellow-300">
           <span className="bg-[#221F1F] text-[#FFE600] text-[10px] px-2 py-0.5 rounded font-black tracking-wider shrink-0">
             9-15.11
@@ -119,6 +120,8 @@ export const Header: React.FC<HeaderProps> = ({
                 setActiveTab(
                   isDriverUser
                     ? 'driver'
+                    : isSupplierUser
+                    ? 'supplier'
                     : isAccountantUser
                     ? 'account_hub'
                     : isCashierUser || isB2CWorkspace
@@ -133,6 +136,8 @@ export const Header: React.FC<HeaderProps> = ({
                   ? 'bg-[#0F766E]'
                   : isAccountantUser
                   ? 'bg-indigo-700'
+                  : isSupplierUser
+                  ? 'bg-[#142018]'
                   : isDriverUser
                   ? 'bg-[#0B5D32]'
                   : isB2CWorkspace
@@ -141,6 +146,8 @@ export const Header: React.FC<HeaderProps> = ({
               }`}>
                 {isDriverUser ? (
                   <Truck className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-[#FFE600]" />
+                ) : isSupplierUser ? (
+                  <Building2 className="w-4.5 h-4.5 sm:w-5 sm:h-5 text-[#FFE600]" />
                 ) : isCashierUser || isAccountantUser || isB2CWorkspace ? (
                   <Store className={`w-4.5 h-4.5 sm:w-5 sm:h-5 ${isCashierUser || isAccountantUser ? 'text-white' : 'text-[#FFE600]'}`} />
                 ) : (
@@ -152,6 +159,8 @@ export const Header: React.FC<HeaderProps> = ({
                   <span className="text-sm sm:text-lg lg:text-xl font-black text-[#142018] tracking-tight font-brand transition-all truncate">
                     {isDriverUser
                       ? (isAr ? 'دليل الخيرات · الفان' : 'Dalil · Van DSD')
+                      : isSupplierUser
+                      ? (userSession?.entityName || (isAr ? 'بوابة المورد' : 'Supplier Portal'))
                       : isCashierUser || isAccountantUser || isB2CWorkspace
                       ? (userSession?.entityName || (isAr ? 'متجري' : 'My Store'))
                       : (isAr ? 'دليل الخيرات' : 'Dalil Al-Khairat')}
@@ -161,6 +170,8 @@ export const Header: React.FC<HeaderProps> = ({
                       ? 'bg-teal-50 text-teal-800 border-teal-200'
                       : isAccountantUser
                       ? 'bg-indigo-50 text-indigo-800 border-indigo-200'
+                      : isSupplierUser
+                      ? 'bg-[#142018] text-[#FFE600] border-[#142018]'
                       : isDriverUser
                       ? 'bg-[#142018] text-[#FFE600] border-[#142018]'
                       : isB2CWorkspace
@@ -171,6 +182,8 @@ export const Header: React.FC<HeaderProps> = ({
                       ? (isAr ? 'كاشير مقيد' : 'Cashier POS')
                       : isAccountantUser
                       ? (isAr ? 'محاسب مالي' : 'Accountant')
+                      : isSupplierUser
+                      ? (isAr ? 'بوابة شركة الجملة' : 'Wholesale Co.')
                       : isDriverUser
                       ? (isAr ? 'توزيع مباشر DSD' : 'Van Sales DSD')
                       : isB2CWorkspace
@@ -181,6 +194,8 @@ export const Header: React.FC<HeaderProps> = ({
                 <span className="hidden sm:block text-[11px] text-[#5F7164] font-brand truncate">
                   {isDriverUser
                     ? (userSession?.entityName || (isAr ? 'منظومة التوزيع الميداني والمبيعات بالجملة' : 'Enterprise Direct Store Delivery'))
+                    : isSupplierUser
+                    ? (isAr ? 'بوابة التوريد المركزي والائتمان وأسطول التوزيع' : 'Enterprise Wholesale Supply, Credit & Fleet')
                     : isCashierUser
                     ? (isAr
                         ? `${userSession?.branchName ? `${userSession.branchName} · ` : ''}صلاحية بيع مباشر ومراقبة الرفوف فقط`
@@ -379,7 +394,7 @@ export const Header: React.FC<HeaderProps> = ({
                 <button
                   type="button"
                   onClick={() => onLanguageChange(isAr ? 'en' : 'ar')}
-                  className="h-9 px-2.5 rounded-lg border border-[#E9E9E9] bg-[#F5F5F5] text-xs font-bold text-[#221F1F] cursor-pointer"
+                  className="h-9 px-2.5 rounded-lg border border-[#DCE5DC] bg-[#F4F4EA] text-xs font-bold text-[#142018] cursor-pointer"
                 >
                   {isAr ? 'EN' : 'عربي'}
                 </button>
@@ -387,10 +402,10 @@ export const Header: React.FC<HeaderProps> = ({
                   <button
                     type="button"
                     onClick={onLogout}
-                    className="w-9 h-9 rounded-lg border border-[#E9E9E9] bg-[#F5F5F5] text-[#221F1F] flex items-center justify-center cursor-pointer"
+                    className="w-9 h-9 rounded-lg border border-[#DCE5DC] bg-[#F4F4EA] text-[#142018] flex items-center justify-center cursor-pointer"
                     title={isAr ? 'تبديل الحساب' : 'Switch Account'}
                   >
-                    <Repeat className="w-4 h-4 text-[#00A046]" />
+                    <Repeat className="w-4 h-4 text-[#0B5D32]" />
                   </button>
                 )}
               </>

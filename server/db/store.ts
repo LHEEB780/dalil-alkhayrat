@@ -6,6 +6,9 @@ import {
   StoreStaffAccount,
   StoreStaffPublic,
   StoreStaffRole,
+  SupplierStaffAccount,
+  SupplierStaffPublic,
+  SupplierStaffRole,
   SupplierProfile,
   SellerBusinessType,
   VerificationStatus,
@@ -72,7 +75,8 @@ import {
   DeliveryJob,
   DeliveryJobStatus,
   DeliveryJobFailureReasonCode,
-  DeliveryJobHistoryEntry
+  DeliveryJobHistoryEntry,
+  SupplierNotificationItem
 } from './types.ts';
 import {
   validateBarcode,
@@ -221,6 +225,7 @@ class AppDataStore {
   storePOSReturns: StorePOSReturnRecord[] = [];
   creditUpgradeRequests: CreditUpgradeRequest[] = [];
   storeStaff: StoreStaffAccount[] = [];
+  supplierStaff: SupplierStaffAccount[] = [];
   supplierInventoryBatches: SupplierInventoryBatch[] = [...initialSupplierInventoryBatches];
   deliveryPartners: DeliveryPartner[] = JSON.parse(JSON.stringify(initialDeliveryPartners));
   deliveryVehicles: DeliveryVehicle[] = JSON.parse(JSON.stringify(initialDeliveryVehicles));
@@ -280,6 +285,47 @@ class AppDataStore {
         passwordHash: this.hashStaffPassword('1234'),
         createdAt: '2026-10-03T10:30:00.000Z',
         lastLoginAt: '2026-11-23T16:40:00.000Z'
+      }
+    ];
+    this.supplierStaff = [
+      {
+        id: 'supp_staff_sales_1',
+        supplierId: 'supp_rafidain',
+        supplierName: 'شركة الرافدين للتجارة العامة والأغذية',
+        name: 'علاء عبد الستار العاني',
+        role: 'sales_manager',
+        phone: '07705551101',
+        department: 'إدارة مبيعات الجملة والعقود',
+        isActive: true,
+        passwordHash: this.hashStaffPassword('rafidain_sales'),
+        createdAt: '2026-06-10T08:00:00.000Z',
+        lastLoginAt: '2026-12-03T11:20:00.000Z'
+      },
+      {
+        id: 'supp_staff_fin_1',
+        supplierId: 'supp_rafidain',
+        supplierName: 'شركة الرافدين للتجارة العامة والأغذية',
+        name: 'سرمد عادل الخفاجي',
+        role: 'accountant',
+        phone: '07705551102',
+        department: 'المحاسبة المالية وتدقيق الذمم',
+        isActive: true,
+        passwordHash: this.hashStaffPassword('rafidain_fin'),
+        createdAt: '2026-07-02T09:30:00.000Z',
+        lastLoginAt: '2026-12-04T08:45:00.000Z'
+      },
+      {
+        id: 'supp_staff_wh_1',
+        supplierId: 'supp_rafidain',
+        supplierName: 'شركة الرافدين للتجارة العامة والأغذية',
+        name: 'ليث كريم التميمي',
+        role: 'warehouse_supervisor',
+        phone: '07705551103',
+        department: 'مستودعات الشورجة وتجهيز الفانات',
+        isActive: true,
+        passwordHash: this.hashStaffPassword('rafidain_wh'),
+        createdAt: '2026-08-18T07:15:00.000Z',
+        lastLoginAt: '2026-12-04T06:30:00.000Z'
       }
     ];
     this.ensureProductBrandLinks();
@@ -600,6 +646,7 @@ class AppDataStore {
 
   isOfferOperable(o: SupplierOffer): boolean {
     if (this.getOfferStatus(o) !== 'active') return false;
+    if (o.isPausedBySupplier) return false;
     const supplier = this.suppliers.find((s) => s.id === o.supplierId);
     if (!supplier || !this.isSupplierOperable(supplier)) return false;
     const product = this.products.find((p) => p.barcode === o.barcode);
@@ -2954,6 +3001,890 @@ class AppDataStore {
     }
     staff.lastLoginAt = new Date().toISOString();
     return { status: 'ok', staff: this.toPublicStaff(staff) };
+  }
+
+  // ================= SUPPLIER PORTAL PHASE 2: CATALOG OFFERS, ANALYTICS & TEAM =================
+  private toPublicSupplierStaff(staff: SupplierStaffAccount): SupplierStaffPublic {
+    const { passwordHash: _omitted, ...publicRecord } = staff;
+    return publicRecord;
+  }
+
+  getSupplierStaff(supplierId: string): SupplierStaffPublic[] {
+    return this.supplierStaff
+      .filter((s) => s.supplierId === supplierId)
+      .map((s) => this.toPublicSupplierStaff(s));
+  }
+
+  createSupplierStaff(params: {
+    supplierId: string;
+    name: string;
+    role: SupplierStaffRole;
+    phone: string;
+    department?: string;
+    password: string;
+  }): SupplierStaffPublic {
+    const supplier = this.suppliers.find((s) => s.id === params.supplierId);
+    if (!supplier) {
+      throw new Error('المورد غير موجود');
+    }
+    const name = (params.name || '').trim();
+    const phone = (params.phone || '').trim();
+    const normalizedPhone = this.normalizeStaffPhone(phone);
+    const password = String(params.password || '');
+
+    if (name.length < 2) {
+      throw new Error('يرجى إدخال اسم الموظف الكامل (حرفين على الأقل)');
+    }
+    if (
+      params.role !== 'sales_manager' &&
+      params.role !== 'accountant' &&
+      params.role !== 'warehouse_supervisor'
+    ) {
+      throw new Error('يرجى اختيار صلاحية وظيفية صالحة');
+    }
+    if (normalizedPhone.length < 6) {
+      throw new Error('يرجى إدخال رقم هاتف صالح (6 أرقام على الأقل)');
+    }
+    if (password.length < 4) {
+      throw new Error('كلمة المرور يجب أن لا تقل عن 4 أحرف أو أرقام');
+    }
+    const duplicate = this.supplierStaff.some(
+      (s) => s.supplierId === params.supplierId && this.normalizeStaffPhone(s.phone) === normalizedPhone
+    );
+    if (duplicate) {
+      throw new Error('رقم الهاتف هذا مسجل بالفعل لموظف آخر في الشركة');
+    }
+
+    const defaultDeptByRole: Record<SupplierStaffRole, string> = {
+      sales_manager: 'إدارة مبيعات الجملة والعقود',
+      accountant: 'المحاسبة المالية وتدقيق الذمم',
+      warehouse_supervisor: 'إدارة المستودع وتجهيز الفانات'
+    };
+
+    const created: SupplierStaffAccount = {
+      id: `supp_staff_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      supplierId: supplier.id,
+      supplierName: supplier.companyName,
+      name,
+      role: params.role,
+      phone,
+      department: (params.department || '').trim() || defaultDeptByRole[params.role],
+      isActive: true,
+      passwordHash: this.hashStaffPassword(password),
+      createdAt: new Date().toISOString()
+    };
+
+    this.supplierStaff.unshift(created);
+    return this.toPublicSupplierStaff(created);
+  }
+
+  updateSupplierStaff(
+    supplierId: string,
+    staffId: string,
+    patch: {
+      name?: string;
+      role?: SupplierStaffRole;
+      phone?: string;
+      department?: string;
+      isActive?: boolean;
+      password?: string;
+    }
+  ): SupplierStaffPublic {
+    const staff = this.supplierStaff.find((s) => s.id === staffId && s.supplierId === supplierId);
+    if (!staff) {
+      throw new Error('حساب الموظف غير موجود');
+    }
+
+    if (patch.name !== undefined) {
+      const cleanName = patch.name.trim();
+      if (cleanName.length < 2) {
+        throw new Error('يرجى إدخال اسم الموظف الكامل');
+      }
+      staff.name = cleanName;
+    }
+    if (patch.role !== undefined) {
+      if (
+        patch.role !== 'sales_manager' &&
+        patch.role !== 'accountant' &&
+        patch.role !== 'warehouse_supervisor'
+      ) {
+        throw new Error('الصلاحية الوظيفية غير صالحة');
+      }
+      staff.role = patch.role;
+    }
+    if (patch.phone !== undefined) {
+      const cleanPhone = patch.phone.trim();
+      const norm = this.normalizeStaffPhone(cleanPhone);
+      if (norm.length < 6) {
+        throw new Error('رقم الهاتف غير صالح');
+      }
+      const dup = this.supplierStaff.some(
+        (s) => s.supplierId === supplierId && s.id !== staffId && this.normalizeStaffPhone(s.phone) === norm
+      );
+      if (dup) {
+        throw new Error('رقم الهاتف هذا مستخدم بالفعل لدى موظف آخر');
+      }
+      staff.phone = cleanPhone;
+    }
+    if (patch.department !== undefined && patch.department.trim()) {
+      staff.department = patch.department.trim();
+    }
+    if (patch.isActive !== undefined) {
+      staff.isActive = Boolean(patch.isActive);
+    }
+    if (patch.password !== undefined && patch.password.length > 0) {
+      if (patch.password.length < 4) {
+        throw new Error('كلمة المرور يجب أن لا تقل عن 4 أحرف');
+      }
+      staff.passwordHash = this.hashStaffPassword(patch.password);
+    }
+
+    return this.toPublicSupplierStaff(staff);
+  }
+
+  deleteSupplierStaff(supplierId: string, staffId: string): void {
+    const idx = this.supplierStaff.findIndex((s) => s.id === staffId && s.supplierId === supplierId);
+    if (idx === -1) {
+      throw new Error('حساب الموظف غير موجود');
+    }
+    this.supplierStaff.splice(idx, 1);
+  }
+
+  private formatSupplierOfferDetail(offer: SupplierOffer) {
+    const product = this.products.find((p) => p.barcode === offer.barcode);
+    return {
+      ...offer,
+      status: this.getOfferStatus(offer),
+      productNameAr: product?.nameAr || offer.barcode,
+      productNameEn: product?.nameEn || '',
+      brand: product?.brand || '',
+      category: product?.category || '',
+      unit: product?.unit || '',
+      packageQuantity: product?.packageQuantity || 1,
+      storageType: product?.storageType || 'dry',
+      imageUrl: product?.imageUrl || product?.images?.[0] || ''
+    };
+  }
+
+  private validateDiscountTiers(rawTiers: unknown): Array<{ minQuantity: number; discountPercent: number }> | undefined {
+    if (rawTiers === undefined) return undefined;
+    if (!Array.isArray(rawTiers)) {
+      throw new Error('صيغة شرائح خصم الكمية غير صالحة');
+    }
+    const cleaned = rawTiers
+      .map((t: any) => ({
+        minQuantity: Math.round(Number(t?.minQuantity) || 0),
+        discountPercent: Math.round((Number(t?.discountPercent) || 0) * 10) / 10
+      }))
+      .filter((t) => t.minQuantity >= 2 && t.discountPercent > 0);
+
+    for (const tier of cleaned) {
+      if (tier.discountPercent < 1 || tier.discountPercent > 60) {
+        throw new Error('نسبة خصم الكمية يجب أن تكون بين 1% و 60%');
+      }
+    }
+    cleaned.sort((a, b) => a.minQuantity - b.minQuantity);
+    return cleaned;
+  }
+
+  getSupplierOffersCatalog(supplierId: string) {
+    const supplier = this.suppliers.find((s) => s.id === supplierId);
+    if (!supplier) {
+      const err: any = new Error('المورد غير موجود');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const supplierOffers = this.offers
+      .filter((o) => o.supplierId === supplierId)
+      .map((o) => this.formatSupplierOfferDetail(o));
+
+    const regularBarcodes = new Set(
+      this.offers
+        .filter((o) => o.supplierId === supplierId && !o.isClearanceNearExpiry)
+        .map((o) => o.barcode)
+    );
+
+    const availableProducts = this.products
+      .filter((p) => this.isProductOperable(p) && !regularBarcodes.has(p.barcode))
+      .map((p) => ({
+        barcode: p.barcode,
+        nameAr: p.nameAr,
+        nameEn: p.nameEn || '',
+        brand: p.brand,
+        category: p.category,
+        unit: p.unit,
+        packageQuantity: p.packageQuantity,
+        storageType: p.storageType || 'dry',
+        imageUrl: p.imageUrl || p.images?.[0] || ''
+      }));
+
+    return {
+      offers: supplierOffers,
+      availableProducts
+    };
+  }
+
+  createSupplierOffer(params: {
+    supplierId: string;
+    barcode: string;
+    priceIQD: number;
+    availableStock: number;
+    minOrderQuantity: number;
+    deliveryDays?: number;
+    allowsCredit?: boolean;
+    maxCreditDays?: number;
+    allowsCash?: boolean;
+    discountTiers?: unknown;
+  }) {
+    const supplier = this.suppliers.find((s) => s.id === params.supplierId);
+    if (!supplier) {
+      const err: any = new Error('المورد غير موجود');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const cleanBarcode = String(params.barcode || '').trim();
+    const product = this.products.find((p) => p.barcode === cleanBarcode && this.isProductOperable(p));
+    if (!product) {
+      const err: any = new Error('المنتج غير موجود أو غير متاح في الكتالوج الموحد');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const exists = this.offers.some(
+      (o) => o.supplierId === supplier.id && o.barcode === cleanBarcode && !o.isClearanceNearExpiry
+    );
+    if (exists) {
+      const err: any = new Error('لديك عرض جملة قائم بالفعل لهذا الباركود، يمكنك تعديل سعره مباشرة');
+      err.statusCode = 409;
+      throw err;
+    }
+
+    const priceIQD = Math.round(Number(params.priceIQD));
+    if (!Number.isFinite(priceIQD) || priceIQD < 250) {
+      throw new Error('سعر الجملة يجب أن يكون 250 د.ع على الأقل');
+    }
+    const availableStock = Math.round(Number(params.availableStock));
+    if (!Number.isFinite(availableStock) || availableStock < 0) {
+      throw new Error('الكمية المتاحة غير صالحة');
+    }
+    const minOrderQuantity = Math.round(Number(params.minOrderQuantity) || 1);
+    if (minOrderQuantity < 1) {
+      throw new Error('الحد الأدنى لكمية الطلب يجب أن يكون 1 على الأقل');
+    }
+    const deliveryDays = Math.min(30, Math.max(0, Math.round(Number(params.deliveryDays ?? 1))));
+    const allowsCredit = params.allowsCredit !== false;
+    const maxCreditDays = allowsCredit
+      ? Math.min(180, Math.max(1, Math.round(Number(params.maxCreditDays ?? 30))))
+      : 0;
+    const allowsCash = params.allowsCash !== false;
+    if (!allowsCredit && !allowsCash) {
+      throw new Error('يجب تفعيل خيار الدفع النقدي أو الآجل على الأقل');
+    }
+
+    const discountTiers = this.validateDiscountTiers(params.discountTiers);
+
+    const newOffer: SupplierOffer = {
+      id: `off_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      barcode: product.barcode,
+      supplierId: supplier.id,
+      supplierName: supplier.companyName,
+      supplierCity: supplier.city,
+      priceIQD,
+      priceUSD: Math.round((priceIQD / 1530) * 100) / 100,
+      minOrderQuantity,
+      availableStock,
+      deliveryDays,
+      paymentTerms: {
+        allowsCredit,
+        maxCreditDays,
+        allowsCash
+      },
+      ...(discountTiers && discountTiers.length > 0 ? { discountTiers } : {}),
+      status: 'active'
+    };
+
+    this.offers.unshift(newOffer);
+    return this.formatSupplierOfferDetail(newOffer);
+  }
+
+  updateSupplierOffer(
+    supplierId: string,
+    offerId: string,
+    patch: {
+      priceIQD?: number;
+      availableStock?: number;
+      minOrderQuantity?: number;
+      deliveryDays?: number;
+      allowsCredit?: boolean;
+      maxCreditDays?: number;
+      allowsCash?: boolean;
+      discountTiers?: unknown;
+      isPausedBySupplier?: boolean;
+    }
+  ) {
+    const offer = this.offers.find((o) => o.id === offerId && o.supplierId === supplierId);
+    if (!offer) {
+      const err: any = new Error('عرض الجملة غير موجود لهذا المورد');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    if (patch.isPausedBySupplier === false && this.getOfferStatus(offer) === 'suspended') {
+      const err: any = new Error('هذا العرض معلّق من إدارة المنصة ولا يمكن تفعيله ذاتياً');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    if (patch.priceIQD !== undefined) {
+      const p = Math.round(Number(patch.priceIQD));
+      if (!Number.isFinite(p) || p < 250) {
+        throw new Error('سعر الجملة يجب أن يكون 250 د.ع على الأقل');
+      }
+      offer.priceIQD = p;
+      offer.priceUSD = Math.round((p / 1530) * 100) / 100;
+    }
+
+    if (patch.availableStock !== undefined) {
+      const s = Math.round(Number(patch.availableStock));
+      if (!Number.isFinite(s) || s < 0) {
+        throw new Error('الكمية المتوفرة غير صالحة');
+      }
+      offer.availableStock = s;
+    }
+
+    if (patch.minOrderQuantity !== undefined) {
+      const m = Math.round(Number(patch.minOrderQuantity));
+      if (!Number.isFinite(m) || m < 1) {
+        throw new Error('الحد الأدنى للكمية يجب أن يكون 1 على الأقل');
+      }
+      offer.minOrderQuantity = m;
+    }
+
+    if (patch.deliveryDays !== undefined) {
+      const d = Math.round(Number(patch.deliveryDays));
+      if (!Number.isFinite(d) || d < 0 || d > 30) {
+        throw new Error('مدة التوصيل يجب أن تكون بين 0 و 30 يوماً');
+      }
+      offer.deliveryDays = d;
+    }
+
+    if (
+      patch.allowsCredit !== undefined ||
+      patch.maxCreditDays !== undefined ||
+      patch.allowsCash !== undefined
+    ) {
+      const allowsCredit =
+        patch.allowsCredit !== undefined ? Boolean(patch.allowsCredit) : offer.paymentTerms.allowsCredit;
+      const allowsCash =
+        patch.allowsCash !== undefined ? Boolean(patch.allowsCash) : offer.paymentTerms.allowsCash;
+      if (!allowsCredit && !allowsCash) {
+        throw new Error('يجب تفعيل وسيلة دفع واحدة على الأقل (نقدي أو آجل)');
+      }
+      const maxCreditDays = allowsCredit
+        ? Math.min(
+            180,
+            Math.max(
+              1,
+              Math.round(Number(patch.maxCreditDays ?? offer.paymentTerms.maxCreditDays ?? 30))
+            )
+          )
+        : 0;
+      offer.paymentTerms = {
+        allowsCredit,
+        maxCreditDays,
+        allowsCash
+      };
+    }
+
+    if (patch.discountTiers !== undefined) {
+      const validatedTiers = this.validateDiscountTiers(patch.discountTiers);
+      offer.discountTiers = validatedTiers && validatedTiers.length > 0 ? validatedTiers : undefined;
+    }
+
+    if (patch.isPausedBySupplier !== undefined) {
+      offer.isPausedBySupplier = Boolean(patch.isPausedBySupplier);
+    }
+
+    return this.formatSupplierOfferDetail(offer);
+  }
+
+  getSupplierAnalytics(supplierId: string) {
+    const supplier = this.suppliers.find((s) => s.id === supplierId);
+    if (!supplier) {
+      const err: any = new Error('المورد غير موجود');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const orders = this.subOrders.filter((o) => o.supplierId === supplierId);
+    const creditAccounts = this.creditAccounts.filter((c) => c.supplierId === supplierId);
+    const ledger = this.ledgerEntries.filter((l) => l.supplierId === supplierId && !l.isReversed);
+    const vanTx = this.vanTransactions.filter((t) => t.supplierId === supplierId);
+    const supplierOffers = this.offers.filter((o) => o.supplierId === supplierId);
+    const supplierOrderIds = new Set(orders.map((o) => o.id));
+    const openDisputesCount = this.disputes.filter(
+      (d) => supplierOrderIds.has(d.subOrderId) && (d.status === 'open' || d.status === 'under_review')
+    ).length;
+
+    const nonCancelledOrders = orders.filter((o) => o.status !== 'cancelled');
+    const b2bOrdersRevenueIQD = nonCancelledOrders.reduce((s, o) => s + (o.subtotalIQD || 0), 0);
+    const vanSalesRevenueIQD = vanTx
+      .filter((t) => t.type === 'direct_sale')
+      .reduce((s, t) => s + (t.totalAmountIQD || 0), 0);
+    const vanDebtCollectedIQD = vanTx
+      .filter((t) => t.type === 'debt_collection')
+      .reduce((s, t) => s + (t.totalAmountIQD || 0), 0);
+    const ledgerReceiptsIQD = ledger
+      .filter((l) => l.referenceType === 'PAYMENT')
+      .reduce((s, l) => s + (l.creditIQD || 0), 0);
+    const collectedReceiptsIQD = ledgerReceiptsIQD + vanDebtCollectedIQD;
+
+    const totalReceivablesIQD = creditAccounts.reduce((s, c) => s + (c.currentUsedCreditIQD || 0), 0);
+    const totalCreditLimitIQD = creditAccounts.reduce((s, c) => s + (c.creditLimitIQD || 0), 0);
+    const agingBreakdown = creditAccounts.reduce(
+      (acc, c) => ({
+        bucket0_30: acc.bucket0_30 + (c.aging?.bucket0_30 || 0),
+        bucket31_60: acc.bucket31_60 + (c.aging?.bucket31_60 || 0),
+        bucket61_90: acc.bucket61_90 + (c.aging?.bucket61_90 || 0),
+        bucket90Plus: acc.bucket90Plus + (c.aging?.bucket90Plus || 0)
+      }),
+      { bucket0_30: 0, bucket31_60: 0, bucket61_90: 0, bucket90Plus: 0 }
+    );
+    const overdueReceivablesIQD =
+      agingBreakdown.bucket31_60 + agingBreakdown.bucket61_90 + agingBreakdown.bucket90Plus;
+
+    const deliveredOrders = orders.filter((o) => o.status === 'delivered').length;
+    const pendingOrders = orders.filter((o) => o.status === 'pending').length;
+    const cancelledOrders = orders.filter((o) => o.status === 'cancelled').length;
+    const activeOrdersBase = orders.length - cancelledOrders;
+    const fulfillmentRatePercent =
+      activeOrdersBase > 0 ? Math.round((deliveredOrders / activeOrdersBase) * 100) : 100;
+
+    // Payment method mix across non-cancelled B2B orders
+    const paymentMixMap: Record<'credit' | 'wallet' | 'cod', { count: number; totalIQD: number }> = {
+      credit: { count: 0, totalIQD: 0 },
+      wallet: { count: 0, totalIQD: 0 },
+      cod: { count: 0, totalIQD: 0 }
+    };
+    for (const o of nonCancelledOrders) {
+      const key = o.paymentMethod === 'credit' ? 'credit' : o.paymentMethod === 'wallet' ? 'wallet' : 'cod';
+      paymentMixMap[key].count += 1;
+      paymentMixMap[key].totalIQD += o.subtotalIQD || 0;
+    }
+
+    // Status breakdown
+    const statusMap = new Map<string, number>();
+    for (const o of orders) {
+      statusMap.set(o.status, (statusMap.get(o.status) || 0) + 1);
+    }
+
+    // Top products from B2B orders + Van direct sales
+    const productStatsMap = new Map<
+      string,
+      { barcode: string; productName: string; unitsSold: number; revenueIQD: number }
+    >();
+    const addProductStat = (barcode: string, productName: string, units: number, rev: number) => {
+      const prev = productStatsMap.get(barcode) || {
+        barcode,
+        productName,
+        unitsSold: 0,
+        revenueIQD: 0
+      };
+      prev.unitsSold += units;
+      prev.revenueIQD += rev;
+      productStatsMap.set(barcode, prev);
+    };
+
+    for (const o of nonCancelledOrders) {
+      for (const item of o.items) {
+        addProductStat(item.barcode, item.productName, item.quantity, item.totalPriceIQD || item.quantity * item.unitPriceIQD);
+      }
+    }
+    for (const t of vanTx) {
+      if (t.type === 'direct_sale' && Array.isArray(t.items)) {
+        for (const item of t.items) {
+          addProductStat(item.barcode, item.productName, item.quantity, item.totalIQD);
+        }
+      }
+    }
+    const topProducts = Array.from(productStatsMap.values())
+      .sort((a, b) => b.revenueIQD - a.revenueIQD)
+      .slice(0, 6);
+
+    // Top partner stores combining B2B orders, Van direct sales & credit exposure
+    const storeVolumeMap = new Map<
+      string,
+      { storeId: string; storeName: string; ordersCount: number; totalVolumeIQD: number }
+    >();
+    for (const o of nonCancelledOrders) {
+      const prev = storeVolumeMap.get(o.storeId) || {
+        storeId: o.storeId,
+        storeName: o.storeName,
+        ordersCount: 0,
+        totalVolumeIQD: 0
+      };
+      prev.ordersCount += 1;
+      prev.totalVolumeIQD += o.subtotalIQD || 0;
+      storeVolumeMap.set(o.storeId, prev);
+    }
+    for (const t of vanTx) {
+      if (t.type === 'direct_sale') {
+        const prev = storeVolumeMap.get(t.storeId) || {
+          storeId: t.storeId,
+          storeName: t.storeName,
+          ordersCount: 0,
+          totalVolumeIQD: 0
+        };
+        prev.ordersCount += 1;
+        prev.totalVolumeIQD += t.totalAmountIQD || 0;
+        storeVolumeMap.set(t.storeId, prev);
+      }
+    }
+    for (const acc of creditAccounts) {
+      if (!storeVolumeMap.has(acc.storeId)) {
+        storeVolumeMap.set(acc.storeId, {
+          storeId: acc.storeId,
+          storeName: acc.storeName,
+          ordersCount: 0,
+          totalVolumeIQD: 0
+        });
+      }
+    }
+
+    const topStores = Array.from(storeVolumeMap.values())
+      .map((st) => {
+        const acc = creditAccounts.find((c) => c.storeId === st.storeId);
+        return {
+          ...st,
+          usedCreditIQD: acc?.currentUsedCreditIQD || 0,
+          creditLimitIQD: acc?.creditLimitIQD || 0,
+          isBlocked: Boolean(acc?.isBlocked)
+        };
+      })
+      .sort((a, b) => b.totalVolumeIQD + b.usedCreditIQD - (a.totalVolumeIQD + a.usedCreditIQD))
+      .slice(0, 5);
+
+    const activeCatalogSkus = supplierOffers.filter((o) => this.isOfferOperable(o)).length;
+    const lowStockSkus = supplierOffers.filter((o) => o.availableStock <= 25).length;
+    const reviewSummary = this.getSupplierReviewSummary(supplierId);
+
+    return {
+      summary: {
+        totalOrders: orders.length,
+        deliveredOrders,
+        pendingOrders,
+        cancelledOrders,
+        fulfillmentRatePercent,
+        b2bOrdersRevenueIQD,
+        vanSalesRevenueIQD,
+        totalGrossRevenueIQD: b2bOrdersRevenueIQD + vanSalesRevenueIQD,
+        collectedReceiptsIQD,
+        totalReceivablesIQD,
+        totalCreditLimitIQD,
+        overdueReceivablesIQD,
+        activeCatalogSkus,
+        totalCatalogSkus: supplierOffers.length,
+        lowStockSkus,
+        openDisputesCount,
+        averageRating: reviewSummary.averageRating || supplier.rating,
+        reviewsCount: reviewSummary.reviewsCount
+      },
+      paymentMix: paymentMixMap,
+      statusBreakdown: Object.fromEntries(statusMap.entries()),
+      agingBreakdown,
+      topProducts,
+      topStores,
+      reviewSummary
+    };
+  }
+
+  // ================= PHASE 3: NOTIFICATIONS, DISPUTES & REVIEWS =================
+  getSupplierNotifications(supplierId: string): {
+    unreadCount: number;
+    items: SupplierNotificationItem[];
+  } {
+    const supplier = this.suppliers.find((s) => s.id === supplierId);
+    if (!supplier) {
+      const err: any = new Error('المورد غير موجود');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const items: SupplierNotificationItem[] = [];
+    const nowIso = new Date().toISOString();
+
+    const pendingOrders = this.subOrders.filter(
+      (o) => o.supplierId === supplierId && o.status === 'pending'
+    );
+    for (const o of pendingOrders.slice(0, 5)) {
+      items.push({
+        id: `notif_ord_${o.id}`,
+        type: 'order',
+        severity: 'warning',
+        titleAr: `طلبية جملة جديدة بانتظار الاعتماد (${o.id})`,
+        titleEn: `Pending wholesale order (${o.id})`,
+        detailAr: `${o.storeName} · ${o.subtotalIQD.toLocaleString('en-US')} د.ع`,
+        detailEn: `${o.storeName} · ${o.subtotalIQD.toLocaleString('en-US')} IQD`,
+        targetTab: 'orders',
+        entityId: o.id,
+        createdAt: o.createdAt || nowIso
+      });
+    }
+
+    const pendingLoads = this.vanLoadRequests.filter(
+      (r) => r.supplierId === supplierId && r.status === 'pending_approval'
+    );
+    for (const r of pendingLoads.slice(0, 5)) {
+      items.push({
+        id: `notif_load_${r.id}`,
+        type: 'van_load',
+        severity: 'warning',
+        titleAr: `طلب تجهيز فان بانتظار الموافقة (${r.driverName})`,
+        titleEn: `Van restock request awaiting approval (${r.driverName})`,
+        detailAr: `${r.vanWarehouseName} · ${r.items.length} أصناف`,
+        detailEn: `${r.vanWarehouseName} · ${r.items.length} items`,
+        targetTab: 'vans',
+        entityId: r.id,
+        createdAt: r.createdAt || nowIso
+      });
+    }
+
+    const activeDisputes = this.disputes.filter((d) => {
+      if (d.status !== 'open' && d.status !== 'under_review') return false;
+      const ord = this.subOrders.find((o) => o.id === d.subOrderId);
+      return ord?.supplierId === supplierId;
+    });
+    for (const d of activeDisputes.slice(0, 5)) {
+      items.push({
+        id: `notif_disp_${d.id}`,
+        type: 'dispute',
+        severity: 'critical',
+        titleAr: `نزاع مفتوح على الطلب ${d.subOrderId}`,
+        titleEn: `Active dispute on order ${d.subOrderId}`,
+        detailAr: d.description,
+        detailEn: d.description,
+        targetTab: 'disputes',
+        entityId: d.id,
+        createdAt: d.createdAt || nowIso
+      });
+    }
+
+    const overdueCredit = this.creditAccounts.filter(
+      (c) =>
+        c.supplierId === supplierId &&
+        (c.aging?.bucket61_90 || 0) + (c.aging?.bucket90Plus || 0) > 0
+    );
+    for (const acc of overdueCredit.slice(0, 4)) {
+      const overdueSum = (acc.aging?.bucket61_90 || 0) + (acc.aging?.bucket90Plus || 0);
+      items.push({
+        id: `notif_ovd_${acc.id}`,
+        type: 'overdue',
+        severity: 'critical',
+        titleAr: `ذمم متجاوزة 60 يوماً — ${acc.storeName}`,
+        titleEn: `Overdue receivables (+60d) — ${acc.storeName}`,
+        detailAr: `المبلغ المتأخر: ${overdueSum.toLocaleString('en-US')} د.ع`,
+        detailEn: `Overdue: ${overdueSum.toLocaleString('en-US')} IQD`,
+        targetTab: 'credit',
+        entityId: acc.id,
+        createdAt: nowIso
+      });
+    }
+
+    const upgradeReqs = this.creditUpgradeRequests.filter(
+      (u) => u.supplierId === supplierId && u.status === 'platform_review'
+    );
+    for (const u of upgradeReqs.slice(0, 4)) {
+      items.push({
+        id: `notif_upg_${u.id}`,
+        type: 'credit_review',
+        severity: 'info',
+        titleAr: `توصية مراجعة سقف ائتمان — ${u.storeName}`,
+        titleEn: `Credit limit review — ${u.storeName}`,
+        detailAr: `السقف المقترح: ${u.requestedLimitIQD.toLocaleString('en-US')} د.ع`,
+        detailEn: `Requested limit: ${u.requestedLimitIQD.toLocaleString('en-US')} IQD`,
+        targetTab: 'credit',
+        entityId: u.creditAccountId,
+        createdAt: u.createdAt || nowIso
+      });
+    }
+
+    const supplierDriverIds = new Set(
+      this.drivers.filter((d) => d.supplierId === supplierId).map((d) => d.id)
+    );
+    const unsettledShifts = this.shiftReports.filter(
+      (sr) => supplierDriverIds.has(sr.driverId) && sr.status !== 'settled'
+    );
+    for (const sr of unsettledShifts.slice(0, 3)) {
+      items.push({
+        id: `notif_shift_${sr.id}`,
+        type: 'shift_report',
+        severity: 'warning',
+        titleAr: `تقرير وردية بانتظار التسوية (${sr.driverName})`,
+        titleEn: `Unsettled van shift report (${sr.driverName})`,
+        detailAr: `صافي النقد: ${(sr.actualCashIQD || sr.expectedCashIQD || 0).toLocaleString('en-US')} د.ع`,
+        detailEn: `Cash sales: ${(sr.actualCashIQD || sr.expectedCashIQD || 0).toLocaleString('en-US')} IQD`,
+        targetTab: 'vans',
+        entityId: sr.id,
+        createdAt: sr.date || nowIso
+      });
+    }
+
+    const nearExpiryBatches = this.supplierInventoryBatches.filter((b) => {
+      if (b.supplierId !== supplierId) return false;
+      const evalRes = evaluateExpiryStatus(b.expiryDate, { mode: 'month' });
+      return Boolean(evalRes && evalRes.isWithinThreshold);
+    });
+    if (nearExpiryBatches.length > 0) {
+      items.push({
+        id: `notif_exp_${supplierId}`,
+        type: 'near_expiry',
+        severity: 'warning',
+        titleAr: `${nearExpiryBatches.length} دفعة قريبة انتهاء الصلاحية`,
+        titleEn: `${nearExpiryBatches.length} near-expiry warehouse batches`,
+        detailAr: 'يمكن تحويلها فوراً إلى عروض تصفيات الجملة لتجنب الهدر',
+        detailEn: 'Convert batches into wholesale clearance offers immediately',
+        targetTab: 'expiry_offers',
+        createdAt: nowIso
+      });
+    }
+
+    items.sort((a, b) => Date.parse(b.createdAt || nowIso) - Date.parse(a.createdAt || nowIso));
+
+    return {
+      unreadCount: items.length,
+      items
+    };
+  }
+
+  getSupplierDisputesAndReviews(supplierId: string) {
+    const supplier = this.suppliers.find((s) => s.id === supplierId);
+    if (!supplier) {
+      const err: any = new Error('المورد غير موجود');
+      err.statusCode = 404;
+      throw err;
+    }
+
+    const disputes = this.disputes
+      .map((d) => this.enrichDispute(d))
+      .filter((d) => d.subOrder?.supplierId === supplierId)
+      .sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt));
+
+    const reviews = this.getSupplierReviews(supplierId);
+    const reviewSummary = this.getSupplierReviewSummary(supplierId);
+
+    return {
+      disputes,
+      reviews,
+      reviewSummary
+    };
+  }
+
+  respondToSupplierDispute(params: {
+    supplierId: string;
+    disputeId: string;
+    message: string;
+    actorName?: string;
+  }) {
+    const supplier = this.suppliers.find((s) => s.id === params.supplierId);
+    if (!supplier) {
+      const err: any = new Error('المورد غير موجود');
+      err.statusCode = 404;
+      throw err;
+    }
+    const dispute = this.disputes.find((d) => d.id === params.disputeId);
+    if (!dispute) {
+      const err: any = new Error('النزاع غير موجود');
+      err.statusCode = 404;
+      throw err;
+    }
+    const order = this.subOrders.find((o) => o.id === dispute.subOrderId);
+    if (!order || order.supplierId !== supplier.id) {
+      const err: any = new Error('غير مصرح بالوصول إلى نزاع يخص مورداً آخر');
+      err.statusCode = 403;
+      throw err;
+    }
+    if (dispute.status === 'resolved' || dispute.status === 'rejected') {
+      const err: any = new Error('تم إغلاق هذا النزاع مسبقاً ولا يمكن إضافة رد جديد');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const cleanMessage = String(params.message || '').trim();
+    if (cleanMessage.length < 5) {
+      const err: any = new Error('يرجى كتابة رد واضح لا يقل عن 5 أحرف');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    const nowIso = new Date().toISOString();
+    const authorName = String(params.actorName || supplier.contactPerson || supplier.companyName).trim();
+    const beforeStatus = dispute.status;
+    if (dispute.status === 'open') {
+      dispute.status = 'under_review';
+    }
+
+    dispute.notes.unshift({
+      id: `dnote_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
+      at: nowIso,
+      author: `${supplier.companyName} (${authorName})`,
+      text: cleanMessage
+    });
+
+    this.recordAudit({
+      at: nowIso,
+      actorId: supplier.id,
+      actorName: authorName,
+      action: 'dispute.supplier_respond',
+      entityType: 'dispute',
+      entityId: dispute.id,
+      summaryAr: `رد المورد (${supplier.companyName}) على النزاع ${dispute.id}`,
+      summaryEn: `Supplier ${supplier.companyName} responded to dispute ${dispute.id}`,
+      before: { status: beforeStatus },
+      after: { status: dispute.status },
+      reason: cleanMessage
+    });
+
+    return this.enrichDispute(dispute);
+  }
+
+  replyToSupplierReview(params: {
+    supplierId: string;
+    reviewId: string;
+    replyText: string;
+    actorName?: string;
+  }) {
+    const supplier = this.suppliers.find((s) => s.id === params.supplierId);
+    if (!supplier) {
+      const err: any = new Error('المورد غير موجود');
+      err.statusCode = 404;
+      throw err;
+    }
+    const review = this.supplierReviews.find((r) => r.id === params.reviewId);
+    if (!review) {
+      const err: any = new Error('التقييم غير موجود');
+      err.statusCode = 404;
+      throw err;
+    }
+    if (review.supplierId !== supplier.id) {
+      const err: any = new Error('غير مصرح بالرد على تقييم يخص مورداً آخر');
+      err.statusCode = 403;
+      throw err;
+    }
+
+    const cleanReply = String(params.replyText || '').trim();
+    if (cleanReply.length < 3) {
+      const err: any = new Error('يرجى كتابة رد واضح لا يقل عن 3 أحرف');
+      err.statusCode = 400;
+      throw err;
+    }
+
+    review.supplierReply = cleanReply.slice(0, 500);
+    review.supplierRepliedAt = new Date().toISOString();
+    review.supplierRepliedBy = String(params.actorName || supplier.contactPerson || supplier.companyName).trim();
+
+    return review;
   }
 
   // ================= NEAR-EXPIRY & CLEARANCE OFFERS =================

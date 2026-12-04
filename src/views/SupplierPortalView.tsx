@@ -34,12 +34,28 @@ import {
   Check,
   Grid3X3,
   LayoutGrid,
-  LayoutList
+  LayoutList,
+  LayoutDashboard,
+  ClipboardList,
+  AlertTriangle,
+  BarChart3,
+  Bell,
+  Layers,
+  MessageSquare,
+  Star,
+  Pencil
 } from 'lucide-react';
 import { CreditAccountItem, CreditUpgradeRequestItem, LedgerEntryItem, Currency, OrderItem, Language } from '../types/index.ts';
-import { formatCurrency, formatDate } from '../utils/format.ts';
+import { formatCurrency } from '../utils/format.ts';
 import { getLocalizedText } from '../utils/translations.ts';
 import { NearExpiryAlertsCard } from '../components/NearExpiryAlertsCard.tsx';
+import { SupplierOverviewTab, SupplierSubTab } from '../components/supplier/SupplierOverviewTab.tsx';
+import { SupplierProfileTab, SupplierCompanyProfileData } from '../components/supplier/SupplierProfileTab.tsx';
+import { SupplierCatalogTab } from '../components/supplier/SupplierCatalogTab.tsx';
+import { SupplierAnalyticsTab } from '../components/supplier/SupplierAnalyticsTab.tsx';
+import { WholesaleOrderInvoiceModal } from '../components/supplier/WholesaleOrderInvoiceModal.tsx';
+import { SupplierStatementModal } from '../components/supplier/SupplierStatementModal.tsx';
+import { SupplierDisputesReviewsTab } from '../components/supplier/SupplierDisputesReviewsTab.tsx';
 
 interface SupplierPortalViewProps {
   currency: Currency;
@@ -48,6 +64,8 @@ interface SupplierPortalViewProps {
   onRefreshProducts?: () => Promise<void> | void;
   authToken?: string | null;
   language?: Language;
+  supplierId?: string;
+  supplierName?: string;
 }
 
 function resolveFleetProductImage(
@@ -104,7 +122,7 @@ function getFleetCategoryIcon(category?: string, nameAr?: string) {
   if (text.includes('أرز') || text.includes('ارز') || text.includes('سكر') || text.includes('حبوب') || text.includes('معكرون') || text.includes('مواد غذائية')) {
     return { Icon: Wheat, color: 'text-[#0B5D32]', bg: 'bg-[#ECFDF5] border-[#A7F3D0]' };
   }
-  return { Icon: Package, color: 'text-[#00A046]', bg: 'bg-emerald-50 border-emerald-200' };
+  return { Icon: Package, color: 'text-[#0B5D32]', bg: 'bg-[#EFF7F1] border-[#CBE0D0]' };
 }
 
 export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
@@ -113,10 +131,18 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
   onRefreshOrders,
   onRefreshProducts,
   authToken,
-  language = 'ar'
+  language = 'ar',
+  supplierId = 'supp_rafidain',
+  supplierName
 }) => {
   const isAr = language === 'ar';
-  const [activeSubTab, setActiveSubTab] = useState<'credit' | 'orders' | 'vans' | 'expiry_offers'>('credit');
+  const activeSupplierId = supplierId || 'supp_rafidain';
+  const [activeSubTab, setActiveSubTab] = useState<SupplierSubTab>('overview');
+  const [supplierProfile, setSupplierProfile] = useState<SupplierCompanyProfileData | null>(null);
+  const [orderStatusFilter, setOrderStatusFilter] = useState<
+    'all' | 'pending' | 'assigned_driver' | 'out_for_delivery' | 'delivered'
+  >('all');
+  const [refreshingAll, setRefreshingAll] = useState(false);
   const [nearExpiryCount, setNearExpiryCount] = useState<number>(0);
   const [creditAccounts, setCreditAccounts] = useState<CreditAccountItem[]>([]);
   const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
@@ -135,6 +161,24 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
   const [upgradeRequests, setUpgradeRequests] = useState<CreditUpgradeRequestItem[]>([]);
   const [resolvingReqId, setResolvingReqId] = useState<string | null>(null);
+
+  // Phase 3: Notifications, Invoice Dispatch Modal & Statement Modal
+  const [notifications, setNotifications] = useState<Array<{
+    id: string;
+    type: string;
+    severity: 'critical' | 'warning' | 'info';
+    titleAr: string;
+    titleEn: string;
+    detailAr: string;
+    detailEn: string;
+    targetTab: SupplierSubTab;
+    entityId?: string;
+    createdAt: string;
+  }>>([]);
+  const [showNotificationsPanel, setShowNotificationsPanel] = useState(false);
+  const [selectedOrderForInvoice, setSelectedOrderForInvoice] = useState<OrderItem | null>(null);
+  const [showStatementModal, setShowStatementModal] = useState(false);
+  const [inlineDriverChoice, setInlineDriverChoice] = useState<Record<string, string>>({});
 
   // Van Fleet Command Center state
   const [fleetData, setFleetData] = useState<any[]>([]);
@@ -170,10 +214,46 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
   const [newDriverTarget, setNewDriverTarget] = useState('2000000');
   const [newDriverCommission, setNewDriverCommission] = useState('1.5');
 
+  const loadSupplierProfile = async () => {
+    try {
+      const res = await fetch(`/api/suppliers/${encodeURIComponent(activeSupplierId)}`);
+      const json = await res.json();
+      if (json?.success && json?.data) {
+        setSupplierProfile(json.data);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const loadNearExpiryBadgeCount = async () => {
+    try {
+      const res = await fetch(`/api/supplier/${encodeURIComponent(activeSupplierId)}/near-expiry?mode=month`);
+      const json = await res.json();
+      if (json?.success && Array.isArray(json.data)) {
+        setNearExpiryCount(json.data.length);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
+  const loadNotifications = async () => {
+    try {
+      const res = await fetch(`/api/suppliers/${encodeURIComponent(activeSupplierId)}/notifications`);
+      const json = await res.json();
+      if (json?.success && Array.isArray(json.data?.items)) {
+        setNotifications(json.data.items);
+      }
+    } catch (err) {
+      console.error(err);
+    }
+  };
+
   const loadFleetData = async () => {
     setLoadingFleet(true);
     try {
-      const res = await fetch('/api/van/fleet/supp_rafidain');
+      const res = await fetch(`/api/van/fleet/${encodeURIComponent(activeSupplierId)}`);
       const data = await res.json();
       if (data.success) {
         setFleetData(data.fleet || []);
@@ -214,7 +294,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          approvedBy: isAr ? 'محاسب شركة الرافدين' : 'Al-Rafidain Accountant',
+          approvedBy: supplierProfile?.contactPerson || (isAr ? 'إدارة المستودع والمحاسبة' : 'Warehouse & Finance'),
           adjustedQuantities: adjustedLoadQty[reqId] || {},
         }),
       });
@@ -263,8 +343,8 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
   const loadCreditAccounts = async () => {
     try {
       const [accRes, upRes] = await Promise.all([
-        fetch('/api/credit/accounts?supplierId=supp_rafidain'),
-        fetch('/api/credit/upgrade-requests?supplierId=supp_rafidain')
+        fetch(`/api/credit/accounts?supplierId=${encodeURIComponent(activeSupplierId)}`),
+        fetch(`/api/credit/upgrade-requests?supplierId=${encodeURIComponent(activeSupplierId)}`)
       ]);
       const data = await accRes.json();
       if (data.success) {
@@ -283,9 +363,28 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
   };
 
   useEffect(() => {
+    loadSupplierProfile();
     loadCreditAccounts();
     loadFleetData();
-  }, []);
+    loadNearExpiryBadgeCount();
+    loadNotifications();
+  }, [activeSupplierId]);
+
+  const handleRefreshAll = async () => {
+    setRefreshingAll(true);
+    try {
+      await Promise.all([
+        loadSupplierProfile(),
+        loadCreditAccounts(),
+        loadFleetData(),
+        loadNearExpiryBadgeCount(),
+        loadNotifications(),
+        Promise.resolve(onRefreshOrders())
+      ]);
+    } finally {
+      setRefreshingAll(false);
+    }
+  };
 
   const handleAdjustMorningBasket = (barcode: string, delta: number) => {
     setMorningLoadBasket((prev) => {
@@ -404,7 +503,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          supplierId: 'supp_rafidain',
+          supplierId: activeSupplierId,
           name: newDriverName,
           phone: newDriverPhone,
           vehiclePlate: newDriverPlate,
@@ -483,11 +582,17 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
         setShowPaymentModal(false);
         setPaymentAmount('');
         setPaymentReceipt('');
-        setStatusMessage('تم تسجيل دفعة التسديد بنجاح وتطبيقها على أقدم الفواتير (FIFO)');
+        setStatusMessage(
+          isAr
+            ? 'تم تسجيل دفعة التسديد بنجاح وتطبيقها على أقدم الفواتير (FIFO)'
+            : 'Payment recorded and applied to oldest invoices (FIFO).'
+        );
         loadCreditAccounts();
+      } else {
+        setStatusMessage(data.error || (isAr ? 'تعذر تسجيل الدفعة.' : 'Failed to record payment.'));
       }
     } catch (err: any) {
-      alert(err.message);
+      setStatusMessage(err?.message || (isAr ? 'تعذر تسجيل الدفعة.' : 'Failed to record payment.'));
     }
   };
 
@@ -510,11 +615,17 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
         setShowReversalModal(false);
         setReversalTargetEntry(null);
         setReversalReason('');
-        setStatusMessage('تم تسجيل القيد العكسي لتصحيح السجل المحاسبي دون المساس بالتاريخ.');
+        setStatusMessage(
+          isAr
+            ? 'تم تسجيل القيد العكسي لتصحيح السجل المحاسبي دون المساس بالتاريخ.'
+            : 'Reversing entry posted without altering historical audit records.'
+        );
         loadCreditAccounts();
+      } else {
+        setStatusMessage(data.error || (isAr ? 'تعذر تسجيل القيد العكسي.' : 'Failed to post reversal.'));
       }
     } catch (err: any) {
-      alert(err.message);
+      setStatusMessage(err?.message || (isAr ? 'تعذر تسجيل القيد العكسي.' : 'Failed to post reversal.'));
     }
   };
 
@@ -571,116 +682,341 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
     }
   };
 
-  // Order status progression
-  const handleProgressOrder = async (orderId: string, nextStatus: string) => {
-    try {
-      const res = await fetch(`/api/orders/${orderId}/status`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ status: nextStatus })
-      });
-      const data = await res.json();
-      if (data.success) {
-        onRefreshOrders();
-      }
-    } catch (err) {
-      console.error(err);
+  // Order status progression (supports explicit driver assignment & cancellation reason)
+  const handleProgressOrder = async (
+    orderId: string,
+    nextStatus: string,
+    options?: { driverId?: string; reason?: string }
+  ) => {
+    const res = await fetch(`/api/orders/${orderId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        status: nextStatus,
+        ...(options?.driverId ? { driverId: options.driverId } : {}),
+        ...(options?.reason ? { reason: options.reason } : {})
+      })
+    });
+    const data = await res.json();
+    if (!res.ok || !data.success) {
+      const msg = data?.message || (isAr ? 'تعذر تحديث حالة الطلبية' : 'Failed to update order status');
+      setStatusMessage(msg);
+      throw new Error(msg);
     }
+    setStatusMessage(
+      nextStatus === 'cancelled'
+        ? isAr ? 'تم إلغاء الطلبية وتحديث المخزون.' : 'Order cancelled and inventory updated.'
+        : isAr ? 'تم تحديث حالة الطلبية وإشعار المتجر بنجاح.' : 'Order status updated successfully.'
+    );
+    await Promise.all([Promise.resolve(onRefreshOrders()), loadNotifications()]);
   };
 
-  const incomingOrders = orders.filter(o => o.supplierId === 'supp_rafidain');
+  const incomingOrders = orders.filter((o) => o.supplierId === activeSupplierId);
+  const pendingLoadRequestsCount = vanLoadRequests.filter((r) => r.status === 'pending_approval').length;
+  const pendingOrdersCount = incomingOrders.filter((o) => o.status === 'pending').length;
+
+  const displayCompanyName =
+    supplierProfile?.companyName ||
+    supplierName ||
+    (isAr ? 'شركة الرافدين للتجارة العامة والأغذية' : 'Al-Rafidain General Trading & Food Co.');
+  const displayCity = supplierProfile?.city || (isAr ? 'بغداد' : 'Baghdad');
+  const displayAddress =
+    supplierProfile?.address || (isAr ? 'شارع الرشيد - حي الشورجة التجاري' : 'Rusafa - Shorja Market');
+
+  const filteredIncomingOrders =
+    orderStatusFilter === 'all'
+      ? incomingOrders
+      : incomingOrders.filter((o) => o.status === orderStatusFilter);
+
+  const navTabs: Array<{
+    id: SupplierSubTab;
+    labelAr: string;
+    labelEn: string;
+    Icon: React.FC<{ className?: string }>;
+    badge?: number;
+    badgeTone?: 'amber' | 'neutral';
+  }> = [
+    { id: 'overview', labelAr: 'نظرة عامة', labelEn: 'Overview', Icon: LayoutDashboard },
+    { id: 'catalog', labelAr: 'الكتالوج والأسعار', labelEn: 'Catalog & Pricing', Icon: Layers },
+    {
+      id: 'orders',
+      labelAr: 'الطلبيات الواردة',
+      labelEn: 'Orders',
+      Icon: ClipboardList,
+      badge: pendingOrdersCount > 0 ? pendingOrdersCount : incomingOrders.length,
+      badgeTone: pendingOrdersCount > 0 ? 'amber' : 'neutral'
+    },
+    { id: 'credit', labelAr: 'الائتمان ودفتر الأستاذ', labelEn: 'Credit & Ledger', Icon: CreditCard },
+    {
+      id: 'vans',
+      labelAr: 'أسطول الفانات',
+      labelEn: 'Van Fleet',
+      Icon: Truck,
+      badge: pendingLoadRequestsCount > 0 ? pendingLoadRequestsCount : undefined,
+      badgeTone: 'amber'
+    },
+    { id: 'analytics', labelAr: 'التحليلات والتقارير', labelEn: 'Analytics', Icon: BarChart3 },
+    {
+      id: 'disputes',
+      labelAr: 'النزاعات والتقييمات',
+      labelEn: 'Disputes & Reviews',
+      Icon: MessageSquare,
+      badge: notifications.filter((n) => n.type === 'dispute').length || undefined,
+      badgeTone: 'amber'
+    },
+    {
+      id: 'expiry_offers',
+      labelAr: 'تنبيهات الصلاحية',
+      labelEn: 'Expiry & Offers',
+      Icon: AlertTriangle,
+      badge: nearExpiryCount > 0 ? nearExpiryCount : undefined,
+      badgeTone: 'amber'
+    },
+    { id: 'profile', labelAr: 'الشركة والفريق', labelEn: 'Company & Team', Icon: Building2 }
+  ];
 
   return (
-    <div className="space-y-6">
-      
-      {/* Supplier Company Banner */}
-      <div className="bg-white rounded-2xl border border-[#E5E7EB] p-5 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 font-brand">
-        <div className="flex items-center gap-3">
-          <div className="w-12 h-12 rounded-xl bg-[#00A046] text-white flex items-center justify-center shadow-xs">
-            <Building2 className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-lg sm:text-xl font-black text-[#1F2328]">
-                {isAr ? 'شركة الرافدين للتجارة العامة والأغذية' : 'Al-Rafidain General Trading & Food Co.'}
-              </h1>
-              <span className="text-[11px] bg-emerald-50 text-[#00A046] border border-[#00A046]/20 px-2 py-0.5 rounded-full font-semibold">
-                {isAr ? 'مورد رئيسي موثق' : 'Verified Master Supplier'}
-              </span>
+    <div className="space-y-5">
+      {/* Enterprise Corporate Identity Header & Navigation */}
+      <div className="bg-white rounded-2xl border border-[#DCE5DC] overflow-hidden shadow-[0_2px_12px_rgba(20,32,24,0.05)] font-brand">
+        {/* Top Dark-Forest Executive Strip */}
+        <div className="bg-[#142018] text-white px-4 py-4 sm:px-6 sm:py-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+            <div className="w-12 h-12 sm:w-14 sm:h-14 rounded-2xl bg-[#0B5D32] border border-[#FFE600]/35 flex items-center justify-center shrink-0">
+              <Building2 className="w-6 h-6 sm:w-7 sm:h-7 text-[#FFE600]" />
             </div>
-            <p className="text-xs text-[#6B7280] mt-0.5">
-              {isAr 
-                ? 'بغداد - الشورجة | إدارة الحسابات الائتمانية الآجلة، أسطول الفانات، والطلبيات الواردة'
-                : 'Baghdad - Shorja | Commercial credit lines, append-only ledgers, van fleet, and incoming wholesale orders'}
-            </p>
+
+            <div className="min-w-0 space-y-1">
+              <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <h1 className="text-base sm:text-xl font-black text-white leading-snug">
+                  {displayCompanyName}
+                </h1>
+                {supplierProfile?.isVerified !== false && (
+                  <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[#FFE600]">
+                    <ShieldCheck className="w-3.5 h-3.5 shrink-0" />
+                    <span>{isAr ? 'مورد رئيسي معتمد' : 'Verified Master Supplier'}</span>
+                  </span>
+                )}
+              </div>
+
+              <div className="text-xs text-[#CBE0D0] flex flex-wrap items-center gap-x-2 gap-y-0.5 tabular-nums">
+                <span>{displayCity}</span>
+                <span aria-hidden="true">·</span>
+                <span className="truncate">{displayAddress}</span>
+                {supplierProfile?.kyc?.licenseNo && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="font-mono text-[11px]">
+                      {isAr ? 'سجل:' : 'CR:'} {supplierProfile.kyc.licenseNo}
+                    </span>
+                  </>
+                )}
+                {supplierProfile?.rating && (
+                  <>
+                    <span aria-hidden="true">·</span>
+                    <span className="inline-flex items-center gap-1 text-white font-bold">
+                      <Star className="w-3 h-3 text-[#FFE600] fill-[#FFE600]" />
+                      <span className="font-mono">{supplierProfile.rating.toFixed(1)}</span>
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Executive Quick Controls */}
+          <div className="flex flex-wrap items-center gap-2 shrink-0 relative">
+            <button
+              type="button"
+              data-testid="supplier-notifications-btn"
+              onClick={() => setShowNotificationsPanel((v) => !v)}
+              className="min-h-[38px] px-3 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap relative"
+            >
+              <Bell className="w-3.5 h-3.5 text-[#FFE600]" />
+              <span>{isAr ? 'الإشعارات' : 'Alerts'}</span>
+              {notifications.length > 0 && (
+                <span className="px-1.5 py-0.5 rounded-md bg-[#FFE600] text-[#142018] font-mono text-[10px] font-black tabular-nums">
+                  {notifications.length}
+                </span>
+              )}
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setActiveSubTab('profile')}
+              className="min-h-[38px] px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+            >
+              <Pencil className="w-3.5 h-3.5 text-[#FFE600]" />
+              <span>{isAr ? 'تعديل هوية الشركة' : 'Edit Profile'}</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={handleRefreshAll}
+              disabled={refreshingAll}
+              title={isAr ? 'تحديث كافة بيانات البوابة' : 'Refresh Portal'}
+              className="min-h-[38px] px-3 py-2 rounded-xl bg-[#0B5D32] hover:bg-[#0d6e3b] border border-[#197e48] text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer transition whitespace-nowrap disabled:opacity-60"
+            >
+              <RefreshCw className={`w-3.5 h-3.5 ${refreshingAll ? 'animate-spin' : ''}`} />
+              <span>{isAr ? 'تحديث' : 'Refresh'}</span>
+            </button>
           </div>
         </div>
 
-        {/* Sub-tabs */}
-        <div className="flex items-center bg-[#F7F8FA] border border-[#E5E7EB] rounded-xl p-1 text-xs font-semibold">
-          <button
-            onClick={() => setActiveSubTab('credit')}
-            className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-              activeSubTab === 'credit' ? 'bg-[#00A046] text-white shadow-xs' : 'text-[#6B7280] hover:text-[#1F2328]'
-            }`}
+        {/* Live Executive Notification Center Drawer */}
+        {showNotificationsPanel && (
+          <div
+            data-testid="supplier-notifications-panel"
+            className="bg-[#FAFBF6] border-t border-[#DCE5DC] p-4 space-y-2.5 text-xs"
           >
-            {isAr ? 'نظام الائتمان ودفتر الأستاذ' : 'Credit & Ledger System'}
-          </button>
-          <button
-            onClick={() => setActiveSubTab('orders')}
-            className={`px-3 py-1.5 rounded-lg transition cursor-pointer ${
-              activeSubTab === 'orders' ? 'bg-[#00A046] text-white shadow-xs' : 'text-[#6B7280] hover:text-[#1F2328]'
-            }`}
-          >
-            {isAr ? `الطلبيات الواردة (${incomingOrders.length})` : `Incoming Orders (${incomingOrders.length})`}
-          </button>
-          <button
-            onClick={() => setActiveSubTab('vans')}
-            className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-              activeSubTab === 'vans' ? 'bg-[#00A046] text-white shadow-xs' : 'text-[#6B7280] hover:text-[#1F2328]'
-            }`}
-          >
-            <span>{isAr ? 'أسطول الفانات والمناديب' : 'Van Fleet & Reps'}</span>
-            {vanLoadRequests.filter((r) => r.status === 'pending_approval').length > 0 && (
-              <span
-                className={`text-[10px] font-mono font-black px-1.5 py-0.5 rounded-full ${
-                  activeSubTab === 'vans' ? 'bg-amber-400 text-[#1F2328]' : 'bg-amber-100 text-amber-800'
+            <div className="flex items-center justify-between gap-2">
+              <div className="font-black text-[#142018] flex items-center gap-2">
+                <Bell className="w-4 h-4 text-[#0B5D32]" />
+                <span>{isAr ? 'مركز الإشعارات والتنبيهات المباشرة' : 'Live Operational Notification Center'}</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowNotificationsPanel(false)}
+                className="text-[#5F7164] hover:text-[#142018] font-bold cursor-pointer px-2 py-1"
+              >
+                {isAr ? 'إغلاق ✕' : 'Close ✕'}
+              </button>
+            </div>
+
+            {notifications.length === 0 ? (
+              <div className="p-4 text-center text-[#5F7164] bg-white rounded-xl border border-[#DCE5DC]">
+                {isAr ? 'لا توجد تنبيهات تشغيلية أو مالية معلقة حالياً.' : 'No pending operational or financial alerts.'}
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                {notifications.map((notif) => (
+                  <button
+                    key={notif.id}
+                    type="button"
+                    onClick={() => {
+                      if (notif.targetTab === 'credit' && notif.entityId) {
+                        setSelectedAccountId(notif.entityId);
+                      }
+                      setActiveSubTab(notif.targetTab);
+                      setShowNotificationsPanel(false);
+                    }}
+                    className={`text-start p-3 rounded-xl border bg-white hover:border-[#0B5D32] transition cursor-pointer flex items-start justify-between gap-2 ${
+                      notif.severity === 'critical'
+                        ? 'border-red-200'
+                        : notif.severity === 'warning'
+                        ? 'border-amber-200'
+                        : 'border-[#DCE5DC]'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="font-black text-[#142018] truncate">
+                        {isAr ? notif.titleAr : notif.titleEn}
+                      </div>
+                      <div className="text-[11px] text-[#5F7164] truncate mt-0.5">
+                        {isAr ? notif.detailAr : notif.detailEn}
+                      </div>
+                    </div>
+                    <span
+                      className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
+                        notif.severity === 'critical'
+                          ? 'bg-red-100 text-red-700'
+                          : notif.severity === 'warning'
+                          ? 'bg-amber-100 text-amber-800'
+                          : 'bg-[#EFF7F1] text-[#0B5D32]'
+                      }`}
+                    >
+                      {isAr ? 'فتح' : 'Open'}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Clean Responsive Workspace Navigation */}
+        <nav
+          aria-label={isAr ? 'أقسام بوابة المورد' : 'Supplier portal sections'}
+          className="bg-[#FAFBF6] border-t border-[#DCE5DC] p-2 grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-wrap items-center gap-1.5"
+        >
+          {navTabs.map((tab) => {
+            const Icon = tab.Icon;
+            const isActive = activeSubTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                data-testid={tab.id === 'expiry_offers' ? 'supplier-tab-expiry-offers' : `supplier-tab-${tab.id}`}
+                onClick={() => setActiveSubTab(tab.id)}
+                className={`min-h-[40px] px-3 py-2 rounded-xl text-xs font-black flex items-center justify-center lg:justify-start gap-2 transition cursor-pointer whitespace-nowrap ${
+                  isActive
+                    ? 'bg-[#0B5D32] text-white shadow-2xs'
+                    : 'bg-white lg:bg-transparent border border-[#DCE5DC] lg:border-transparent text-[#3D5244] hover:bg-white hover:text-[#142018]'
                 }`}
               >
-                {vanLoadRequests.filter((r) => r.status === 'pending_approval').length}
-              </span>
-            )}
-          </button>
-          <button
-            type="button"
-            data-testid="supplier-tab-expiry-offers"
-            onClick={() => setActiveSubTab('expiry_offers')}
-            className={`px-3 py-1.5 rounded-lg transition cursor-pointer flex items-center gap-1.5 ${
-              activeSubTab === 'expiry_offers' ? 'bg-[#00A046] text-white shadow-xs' : 'text-[#6B7280] hover:text-[#1F2328]'
-            }`}
-          >
-            <span>{isAr ? 'تنبيهات الصلاحية والعروض' : 'Expiry & Offers'}</span>
-            {nearExpiryCount > 0 && (
-              <span
-                className={`text-[10px] font-mono font-black px-1.5 py-0.5 rounded-full ${
-                  activeSubTab === 'expiry_offers' ? 'bg-amber-400 text-[#1F2328]' : 'bg-amber-100 text-amber-800'
-                }`}
-              >
-                {nearExpiryCount}
-              </span>
-            )}
-          </button>
-        </div>
+                <Icon className={`w-4 h-4 shrink-0 ${isActive ? 'text-[#FFE600]' : 'text-[#0B5D32]'}`} />
+                <span className="truncate">{isAr ? tab.labelAr : tab.labelEn}</span>
+                {tab.badge !== undefined && tab.badge > 0 && (
+                  <span
+                    className={`text-[10.5px] font-mono font-black px-1.5 py-0.5 rounded-md tabular-nums ${
+                      isActive
+                        ? 'bg-[#FFE600] text-[#142018]'
+                        : tab.badgeTone === 'amber'
+                        ? 'bg-amber-100 text-amber-800'
+                        : 'bg-[#F4F4EA] text-[#3D5244]'
+                    }`}
+                  >
+                    {tab.badge}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </nav>
       </div>
 
       {statusMessage && (
-        <div className="p-3 bg-emerald-50 border border-emerald-200 text-[#00A046] rounded-xl text-xs flex items-center justify-between">
+        <div className="p-3.5 bg-[#EFF7F1] border border-[#CBE0D0] text-[#0B5D32] rounded-xl text-xs font-bold flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4" />
+            <CheckCircle2 className="w-4 h-4 shrink-0" />
             <span>{statusMessage}</span>
           </div>
-          <button onClick={() => setStatusMessage(null)} className="text-gray-400 hover:text-gray-600">✕</button>
+          <button
+            type="button"
+            onClick={() => setStatusMessage(null)}
+            className="text-[#5F7164] hover:text-[#142018] cursor-pointer px-1"
+            aria-label={isAr ? 'إغلاق التنبيه' : 'Dismiss'}
+          >
+            ✕
+          </button>
         </div>
+      )}
+
+      {/* SUB-TAB 0: EXECUTIVE OVERVIEW DASHBOARD */}
+      {activeSubTab === 'overview' && (
+        <SupplierOverviewTab
+          language={language}
+          currency={currency}
+          incomingOrders={incomingOrders}
+          creditAccounts={creditAccounts}
+          upgradeRequests={upgradeRequests}
+          fleetData={fleetData}
+          vanLoadRequests={vanLoadRequests}
+          shiftReports={shiftReports}
+          nearExpiryCount={nearExpiryCount}
+          onNavigateTab={setActiveSubTab}
+          onSelectCreditAccount={(accId) => setSelectedAccountId(accId)}
+        />
+      )}
+
+      {/* SUB-TAB: WHOLESALE CATALOG, PRICING & STOCK */}
+      {activeSubTab === 'catalog' && (
+        <SupplierCatalogTab
+          supplierId={activeSupplierId}
+          language={language}
+          currency={currency}
+          onCatalogUpdated={onRefreshProducts}
+        />
       )}
 
       {/* SUB-TAB 1: PROFESSIONAL CREDIT & LEDGER SYSTEM */}
@@ -726,10 +1062,10 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
           {/* Store Credit Accounts List */}
           <div className="lg:col-span-1 space-y-3">
             <div className="flex items-center justify-between">
-              <h3 className="font-bold text-xs text-[#1F2328]">
+              <h3 className="font-black text-xs text-[#142018]">
                 {isAr ? 'المتاجر والخطوط الائتمانية' : 'Stores & Credit Lines'}
               </h3>
-              <span className="text-[11px] text-[#6B7280]">
+              <span className="text-[11px] text-[#5F7164] font-mono tabular-nums">
                 {creditAccounts.length} {isAr ? 'متاجر' : 'stores'}
               </span>
             </div>
@@ -746,27 +1082,27 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                   <div
                     key={acc.id}
                     onClick={() => setSelectedAccountId(acc.id)}
-                    className={`p-3.5 rounded-xl border text-right cursor-pointer transition-all ${
+                    className={`p-3.5 rounded-xl border text-start cursor-pointer transition-all ${
                       isSelected
-                        ? 'border-[#00A046] bg-white shadow-sm ring-1 ring-[#00A046]'
-                        : 'border-[#E5E7EB] bg-white hover:border-gray-300'
+                        ? 'border-[#0B5D32] bg-white shadow-sm ring-1 ring-[#0B5D32]'
+                        : 'border-[#DCE5DC] bg-white hover:border-[#0B5D32]/50'
                     }`}
                   >
                     <div className="flex items-center justify-between mb-1.5 gap-1">
-                      <span className="font-bold text-xs text-[#1F2328]">{acc.storeName}</span>
+                      <span className="font-black text-xs text-[#142018]">{acc.storeName}</span>
                       <div className="flex items-center gap-1">
                         {hasPendingReview && (
-                          <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">
+                          <span className="text-[10px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-md">
                             {isAr ? 'مراجعة سقف' : 'Review'}
                           </span>
                         )}
                         {acc.isBlocked ? (
-                          <span className="flex items-center gap-1 text-[10px] font-bold bg-red-100 text-[#B91C1C] px-2 py-0.5 rounded-full">
+                          <span className="flex items-center gap-1 text-[10px] font-bold bg-red-100 text-[#B91C1C] px-2 py-0.5 rounded-md">
                             <Lock className="w-2.5 h-2.5" />
                             <span>{isAr ? 'حساب موقوف' : 'Account Blocked'}</span>
                           </span>
                         ) : (
-                          <span className="flex items-center gap-1 text-[10px] font-bold bg-green-100 text-[#15803D] px-2 py-0.5 rounded-full">
+                          <span className="flex items-center gap-1 text-[10px] font-bold bg-[#EFF7F1] text-[#0B5D32] px-2 py-0.5 rounded-md">
                             <Unlock className="w-2.5 h-2.5" />
                             <span>{isAr ? 'نشط' : 'Active'}</span>
                           </span>
@@ -774,25 +1110,25 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                       </div>
                     </div>
 
-                    <div className="space-y-1 text-xs">
-                      <div className="flex justify-between text-[#6B7280]">
+                    <div className="space-y-1 text-xs tabular-nums">
+                      <div className="flex justify-between text-[#5F7164]">
                         <span>{isAr ? 'الرصيد المستخدم:' : 'Used Balance:'}</span>
-                        <strong className="text-[#1F2328]">{formatCurrency(acc.currentUsedCreditIQD, currency, language)}</strong>
+                        <strong className="text-[#142018] font-mono">{formatCurrency(acc.currentUsedCreditIQD, currency, language)}</strong>
                       </div>
-                      <div className="flex justify-between text-[#6B7280]">
+                      <div className="flex justify-between text-[#5F7164]">
                         <span>{isAr ? 'سقف الائتمان:' : 'Credit Limit:'}</span>
-                        <span>{formatCurrency(acc.creditLimitIQD, currency, language)}</span>
+                        <span className="font-mono">{formatCurrency(acc.creditLimitIQD, currency, language)}</span>
                       </div>
                     </div>
 
                     {/* Aging Bar Mini */}
                     {hasOverdue && (
-                      <div className="mt-2 pt-2 border-t border-dashed border-[#E5E7EB] flex items-center justify-between text-[11px] text-amber-700">
+                      <div className="mt-2 pt-2 border-t border-dashed border-[#DCE5DC] flex items-center justify-between text-[11px] text-amber-700 tabular-nums">
                         <span className="flex items-center gap-1">
                           <AlertCircle className="w-3 h-3 text-[#F59E0B]" />
                           <span>{isAr ? 'ديون متأخرة' : 'Overdue Balance'}</span>
                         </span>
-                        <span>{formatCurrency(acc.aging.bucket31_60 + acc.aging.bucket61_90 + acc.aging.bucket90Plus, currency, language)}</span>
+                        <span className="font-mono font-bold">{formatCurrency(acc.aging.bucket31_60 + acc.aging.bucket61_90 + acc.aging.bucket90Plus, currency, language)}</span>
                       </div>
                     )}
                   </div>
@@ -804,23 +1140,33 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
           {/* Account Detail & Append-Only Ledger */}
           <div className="lg:col-span-2 space-y-4">
             {selectedAccount ? (
-              <div className="bg-white rounded-xl border border-[#E5E7EB] p-5 shadow-xs space-y-5">
+              <div className="bg-white rounded-2xl border border-[#DCE5DC] p-5 shadow-xs space-y-5">
                 
                 {/* Account Details Header */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#E5E7EB] gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-[#DCE5DC] gap-3">
                   <div>
-                    <h2 className="text-base font-bold text-[#1F2328]">{selectedAccount.storeName}</h2>
-                    <span className="text-xs text-[#6B7280]">
+                    <h2 className="text-base font-black text-[#142018]">{selectedAccount.storeName}</h2>
+                    <span className="text-xs text-[#5F7164] tabular-nums">
                       {isAr 
                         ? `سقف الائتمان: ${formatCurrency(selectedAccount.creditLimitIQD, currency, language)} | فترة السداد: ${selectedAccount.paymentTermDays} يوماً`
                         : `Credit Limit: ${formatCurrency(selectedAccount.creditLimitIQD, currency, language)} | Payment Term: ${selectedAccount.paymentTermDays} days`}
                     </span>
                   </div>
 
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      data-testid="credit-statement-btn"
+                      onClick={() => setShowStatementModal(true)}
+                      className="min-h-[36px] px-3 py-1.5 bg-[#FAFBF6] hover:bg-[#F4F4EA] border border-[#DCE5DC] text-[#142018] rounded-xl text-xs font-bold transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-[#0B5D32]" />
+                      <span>{isAr ? 'كشف حساب رسمي' : 'Account Statement'}</span>
+                    </button>
+
                     <button
                       onClick={() => setShowPaymentModal(true)}
-                      className="px-3 py-1.5 bg-[#00A046] text-white rounded-lg text-xs font-bold hover:bg-[#008a3c] transition shadow-xs flex items-center gap-1 cursor-pointer"
+                      className="min-h-[36px] px-3 py-1.5 bg-[#0B5D32] text-white rounded-xl text-xs font-black hover:bg-[#084726] transition shadow-xs flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                     >
                       <Plus className="w-3.5 h-3.5" />
                       <span>{isAr ? 'تسجيل سند قبض (دفعة)' : 'Record Payment (Receipt)'}</span>
@@ -828,10 +1174,10 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
 
                     <button
                       onClick={() => handleToggleException(selectedAccount)}
-                      className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition flex items-center gap-1 cursor-pointer ${
+                      className={`min-h-[36px] px-3 py-1.5 rounded-xl text-xs font-bold border transition flex items-center gap-1.5 cursor-pointer whitespace-nowrap ${
                         selectedAccount.supplierExceptionAllowed
                           ? 'border-amber-300 bg-amber-50 text-amber-800'
-                          : 'border-gray-300 hover:bg-gray-50 text-[#1F2328]'
+                          : 'border-[#DCE5DC] hover:bg-[#FAFBF6] text-[#142018]'
                       }`}
                       title={isAr ? 'استثناء المورد لتمرير الطلبيات حتى عند تجاوز السقف' : 'Supplier override to allow orders exceeding credit limit'}
                     >
@@ -842,7 +1188,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                         </>
                       ) : (
                         <>
-                          <Lock className="w-3.5 h-3.5 text-gray-500" />
+                          <Lock className="w-3.5 h-3.5 text-[#5F7164]" />
                           <span>{isAr ? 'تفعيل استثناء' : 'Enable Override'}</span>
                         </>
                       )}
@@ -853,8 +1199,8 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                 {/* Platform-Mediated Credit Limit Upgrade Recommendations */}
                 {selectedAccountUpgrades.length > 0 && (
                   <div className="space-y-2.5">
-                    <h4 className="text-xs font-bold text-[#1F2328] flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4 text-[#00A046]" />
+                    <h4 className="text-xs font-black text-[#142018] flex items-center gap-1.5">
+                      <ShieldCheck className="w-4 h-4 text-[#0B5D32]" />
                       <span>
                         {isAr
                           ? 'توصيات المنصة لمراجعة سقف الائتمان (بقرار محايد يحفظ العلاقة التجارية):'
@@ -870,33 +1216,33 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                             req.status === 'platform_review'
                               ? 'border-amber-200 bg-amber-50/40'
                               : req.status === 'approved'
-                              ? 'border-emerald-200 bg-emerald-50/40'
-                              : 'border-[#E5E7EB] bg-[#F7F8FA]'
+                              ? 'border-[#CBE0D0] bg-[#EFF7F1]/60'
+                              : 'border-[#DCE5DC] bg-[#FAFBF6]'
                           }`}
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-[#1F2328]">
+                            <div className="flex items-center gap-2 tabular-nums">
+                              <span className="font-bold text-[#142018]">
                                 {isAr ? 'السقف المطلوب:' : 'Proposed Limit:'}{' '}
-                                <span className="font-mono text-[#00A046]">
+                                <span className="font-mono text-[#0B5D32]">
                                   {formatCurrency(req.requestedLimitIQD, currency, language)}
                                 </span>
                               </span>
-                              <span className="text-[#6B7280] font-mono">
+                              <span className="text-[#5F7164] font-mono">
                                 ({isAr ? 'الحالي:' : 'Current:'} {formatCurrency(req.currentLimitIQD, currency, language)})
                               </span>
                             </div>
 
                             <div className="flex items-center gap-1.5">
-                              <span className="px-2 py-0.5 rounded-md bg-white border border-[#E5E7EB] font-bold text-[#1F2328]">
+                              <span className="px-2 py-0.5 rounded-md bg-white border border-[#DCE5DC] font-bold text-[#142018] tabular-nums">
                                 {isAr ? `تقييم الالتزام: ${req.storeReliabilityScore}/100` : `Score: ${req.storeReliabilityScore}/100`}
                               </span>
                               <span className={`px-2 py-0.5 rounded-md font-bold ${
                                 req.status === 'platform_review'
                                   ? 'bg-amber-100 text-amber-800'
                                   : req.status === 'approved'
-                                  ? 'bg-emerald-100 text-[#15803D]'
-                                  : 'bg-gray-200 text-gray-700'
+                                  ? 'bg-[#EFF7F1] text-[#0B5D32]'
+                                  : 'bg-[#F4F4EA] text-[#3D5244]'
                               }`}>
                                 {req.status === 'platform_review'
                                   ? (isAr ? 'بانتظار قرار المورد الصامت' : 'Awaiting Discreet Decision')
@@ -908,15 +1254,15 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                           </div>
 
                           {req.reason && (
-                            <p className="text-[#4B5563] bg-white/80 border border-[#E5E7EB] rounded-lg p-2">
-                              <span className="font-semibold text-[#1F2328]">{isAr ? 'مبرر المتجر: ' : 'Store Note: '}</span>
+                            <p className="text-[#3D5244] bg-white/85 border border-[#DCE5DC] rounded-lg p-2">
+                              <span className="font-semibold text-[#142018]">{isAr ? 'مبرر المتجر: ' : 'Store Note: '}</span>
                               {req.reason}
                             </p>
                           )}
 
                           {req.status === 'platform_review' ? (
                             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
-                              <span className="text-[11px] text-[#6B7280]">
+                              <span className="text-[11px] text-[#5F7164]">
                                 {isAr
                                   ? 'التأجيل يظهر للمتجر كتوجيه آلي من نظام التقييم الدوري للمنصة دون أي إحراج مباشر منكم.'
                                   : 'Deferring sends an automated neutral platform policy response with zero awkwardness.'}
@@ -926,7 +1272,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                   type="button"
                                   disabled={resolvingReqId === req.id}
                                   onClick={() => handleResolveUpgradeRequest(req.id, 'approved', req.requestedLimitIQD)}
-                                  className="px-3 py-1.5 rounded-lg bg-[#00A046] text-white font-bold hover:bg-[#008a3c] transition cursor-pointer disabled:opacity-50"
+                                  className="px-3 py-1.5 rounded-lg bg-[#0B5D32] text-white font-bold hover:bg-[#084726] transition cursor-pointer disabled:opacity-50"
                                 >
                                   {isAr ? 'اعتماد السقف المقترح' : 'Approve Proposed Limit'}
                                 </button>
@@ -934,15 +1280,15 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                   type="button"
                                   disabled={resolvingReqId === req.id}
                                   onClick={() => handleResolveUpgradeRequest(req.id, 'deferred_by_policy')}
-                                  className="px-3 py-1.5 rounded-lg bg-white border border-[#D1D5DB] text-[#374151] font-bold hover:bg-gray-50 transition cursor-pointer disabled:opacity-50"
+                                  className="px-3 py-1.5 rounded-lg bg-white border border-[#DCE5DC] text-[#3D5244] font-bold hover:bg-[#FAFBF6] transition cursor-pointer disabled:opacity-50"
                                 >
                                   {isAr ? 'تأجيل دبلوماسي عبر سياسة المنصة' : 'Diplomatic Policy Deferral'}
                                 </button>
                               </div>
                             </div>
                           ) : (
-                            <p className="text-[11px] text-[#4B5563]">
-                              <span className="font-semibold text-[#1F2328]">{isAr ? 'الرد المُرسل للمتجر: ' : 'Response Sent: '}</span>
+                            <p className="text-[11px] text-[#3D5244]">
+                              <span className="font-semibold text-[#142018]">{isAr ? 'الرد المُرسل للمتجر: ' : 'Response Sent: '}</span>
                               {req.platformResponseAr}
                             </p>
                           )}
@@ -954,45 +1300,45 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
 
                 {/* Aging Buckets Grid (0-30, 31-60, 61-90, 90+ days) */}
                 <div>
-                  <h4 className="text-xs font-bold text-[#6B7280] mb-2 flex items-center gap-1.5">
-                    <Clock className="w-3.5 h-3.5 text-[#00A046]" />
+                  <h4 className="text-xs font-bold text-[#5F7164] mb-2 flex items-center gap-1.5">
+                    <Clock className="w-3.5 h-3.5 text-[#0B5D32]" />
                     <span>{isAr ? 'تحليل أعمار الديون (Aging Buckets):' : 'Debt Aging Analysis (Aging Buckets):'}</span>
                   </h4>
                   
-                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs tabular-nums">
                     
-                    <div className="bg-[#F7F8FA] border border-[#E5E7EB] p-2.5 rounded-lg">
-                      <span className="text-[11px] text-[#6B7280] block">
+                    <div className="bg-[#FAFBF6] border border-[#DCE5DC] p-2.5 rounded-xl">
+                      <span className="text-[11px] text-[#5F7164] block">
                         {isAr ? '0 - 30 يوماً (جاري)' : '0 - 30 Days (Current)'}
                       </span>
-                      <strong className="text-sm font-bold text-[#15803D]">
+                      <strong className="text-sm font-mono font-black text-[#0B5D32]">
                         {formatCurrency(selectedAccount.aging.bucket0_30, currency, language)}
                       </strong>
                     </div>
 
-                    <div className="bg-[#F7F8FA] border border-[#E5E7EB] p-2.5 rounded-lg">
-                      <span className="text-[11px] text-[#6B7280] block">
+                    <div className="bg-[#FAFBF6] border border-[#DCE5DC] p-2.5 rounded-xl">
+                      <span className="text-[11px] text-[#5F7164] block">
                         {isAr ? '31 - 60 يوماً' : '31 - 60 Days'}
                       </span>
-                      <strong className="text-sm font-bold text-amber-600">
+                      <strong className="text-sm font-mono font-black text-amber-700">
                         {formatCurrency(selectedAccount.aging.bucket31_60, currency, language)}
                       </strong>
                     </div>
 
-                    <div className="bg-[#F7F8FA] border border-[#E5E7EB] p-2.5 rounded-lg">
-                      <span className="text-[11px] text-[#6B7280] block">
+                    <div className="bg-[#FAFBF6] border border-[#DCE5DC] p-2.5 rounded-xl">
+                      <span className="text-[11px] text-[#5F7164] block">
                         {isAr ? '61 - 90 يوماً (إنذار)' : '61 - 90 Days (Warning)'}
                       </span>
-                      <strong className="text-sm font-bold text-red-600">
+                      <strong className="text-sm font-mono font-black text-red-600">
                         {formatCurrency(selectedAccount.aging.bucket61_90, currency, language)}
                       </strong>
                     </div>
 
-                    <div className="bg-[#F7F8FA] border border-[#E5E7EB] p-2.5 rounded-lg">
-                      <span className="text-[11px] text-[#6B7280] block">
+                    <div className="bg-[#FAFBF6] border border-[#DCE5DC] p-2.5 rounded-xl">
+                      <span className="text-[11px] text-[#5F7164] block">
                         {isAr ? '+90 يوماً (إيقاف تلقائي)' : '+90 Days (Auto-Lock)'}
                       </span>
-                      <strong className="text-sm font-bold text-[#B91C1C]">
+                      <strong className="text-sm font-mono font-black text-[#B91C1C]">
                         {formatCurrency(selectedAccount.aging.bucket90Plus, currency, language)}
                       </strong>
                     </div>
@@ -1003,23 +1349,23 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                 {/* Append-Only Ledger Table */}
                 <div>
                   <div className="flex items-center justify-between mb-2">
-                    <h4 className="text-xs font-bold text-[#1F2328] flex items-center gap-1.5">
-                      <FileText className="w-3.5 h-3.5 text-[#00A046]" />
+                    <h4 className="text-xs font-black text-[#142018] flex items-center gap-1.5">
+                      <FileText className="w-3.5 h-3.5 text-[#0B5D32]" />
                       <span>
                         {isAr 
                           ? 'دفتر الأستاذ المالي (سجل تراكمي غير قابل للحذف - Append-Only):' 
                           : 'Financial Ledger (Append-Only Immutable Record):'}
                       </span>
                     </h4>
-                    <span className="text-[11px] text-[#6B7280]">
+                    <span className="text-[11px] text-[#5F7164]">
                       {isAr ? 'التصحيحات تُجرى كقيود عكسية رسمية' : 'Corrections are posted via official reversing entries'}
                     </span>
                   </div>
 
-                  <div className="border border-[#E5E7EB] rounded-xl overflow-hidden text-xs">
+                  <div className="border border-[#DCE5DC] rounded-xl overflow-hidden text-xs">
                     <div className="overflow-x-auto">
-                      <table className="w-full text-right">
-                        <thead className="bg-[#F7F8FA] text-[#6B7280] font-semibold border-b border-[#E5E7EB]">
+                      <table className="w-full text-start">
+                        <thead className="bg-[#FAFBF6] text-[#5F7164] font-semibold border-b border-[#DCE5DC]">
                           <tr>
                             <th className="p-2.5">{isAr ? 'التاريخ' : 'Date'}</th>
                             <th className="p-2.5">{isAr ? 'النوع والمرجع' : 'Type & Ref'}</th>
@@ -1029,35 +1375,35 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                             <th className="p-2.5">{isAr ? 'الإجراءات' : 'Actions'}</th>
                           </tr>
                         </thead>
-                        <tbody className="divide-y divide-[#E5E7EB]">
+                        <tbody className="divide-y divide-[#DCE5DC]">
                           {ledgerEntries.map((entry) => (
                             <tr
                               key={entry.id}
-                              className={`hover:bg-gray-50/70 transition ${
+                              className={`hover:bg-[#FAFBF6] transition ${
                                 entry.isReversed ? 'bg-red-50/30 text-gray-400 line-through' : ''
                               }`}
                             >
-                              <td className="p-2.5 whitespace-nowrap font-mono text-[11px]">
+                              <td className="p-2.5 whitespace-nowrap font-mono text-[11px] tabular-nums">
                                 {entry.entryDate}
                               </td>
                               <td className="p-2.5 whitespace-nowrap">
                                 <span className={`px-1.5 py-0.5 rounded text-[10px] font-bold ${
-                                  entry.referenceType === 'INVOICE' ? 'bg-blue-100 text-blue-800' :
-                                  entry.referenceType === 'PAYMENT' ? 'bg-green-100 text-[#15803D]' :
-                                  entry.referenceType === 'REVERSAL' ? 'bg-purple-100 text-purple-800' :
-                                  'bg-gray-100 text-gray-800'
+                                  entry.referenceType === 'INVOICE' ? 'bg-slate-100 text-slate-800' :
+                                  entry.referenceType === 'PAYMENT' ? 'bg-[#EFF7F1] text-[#0B5D32]' :
+                                  entry.referenceType === 'REVERSAL' ? 'bg-amber-100 text-amber-800' :
+                                  'bg-[#F4F4EA] text-[#3D5244]'
                                 }`}>
                                   {entry.referenceType}
                                 </span>
-                                <span className="mr-1.5 font-mono text-[11px] text-gray-600">
+                                <span className="ms-1.5 font-mono text-[11px] text-[#5F7164]">
                                   {entry.referenceId}
                                 </span>
                               </td>
                               <td className="p-2.5 max-w-xs">{isAr ? entry.descriptionAr : getLocalizedText(entry.descriptionAr, 'en')}</td>
-                              <td className="p-2.5 whitespace-nowrap font-mono font-bold text-[#1F2328]">
+                              <td className="p-2.5 whitespace-nowrap font-mono font-bold text-[#142018] tabular-nums">
                                 {entry.debitIQD > 0 ? formatCurrency(entry.debitIQD, currency, language) : '-'}
                               </td>
-                              <td className="p-2.5 whitespace-nowrap font-mono font-bold text-[#15803D]">
+                              <td className="p-2.5 whitespace-nowrap font-mono font-bold text-[#0B5D32] tabular-nums">
                                 {entry.creditIQD > 0 ? formatCurrency(entry.creditIQD, currency, language) : '-'}
                               </td>
                               <td className="p-2.5 whitespace-nowrap">
@@ -1090,7 +1436,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
 
               </div>
             ) : (
-              <div className="bg-white rounded-xl border border-[#E5E7EB] p-10 text-center text-[#6B7280] text-xs">
+              <div className="bg-white rounded-2xl border border-[#DCE5DC] p-10 text-center text-[#5F7164] text-xs">
                 {isAr ? 'اختر متجراً من القائمة لعرض كشف الحساب ودفتر الأستاذ' : 'Select a store from the list to view statement & ledger'}
               </div>
             )}
@@ -1103,71 +1449,170 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
 
       {/* SUB-TAB 2: INCOMING ORDERS */}
       {activeSubTab === 'orders' && (
-        <div className="bg-white rounded-xl border border-[#E5E7EB] p-5 shadow-xs space-y-4">
-          <h3 className="font-bold text-sm text-[#1F2328]">
-            {isAr ? 'الطلبيات الواردة من المتاجر' : 'Incoming Orders from Stores'}
-          </h3>
-          
-          <div className="space-y-3">
-            {incomingOrders.map((ord) => (
-              <div key={ord.id} className="border border-[#E5E7EB] rounded-xl p-4 flex flex-col md:flex-row md:items-center justify-between gap-3">
-                <div>
-                  <div className="flex items-center gap-2">
-                    <span className="font-bold text-sm text-[#1F2328]">{ord.id}</span>
-                    <span className="text-xs bg-[#F7F8FA] border border-[#E5E7EB] px-2 py-0.5 rounded-md text-[#6B7280]">
-                      {ord.storeName} ({ord.storeCity})
-                    </span>
-                    <span className="text-xs font-semibold text-[#00A046]">
-                      {ord.paymentMethod === 'credit' 
-                        ? (isAr ? 'دفع آجل' : 'Credit Term') 
-                        : (isAr ? 'نقداً عند الاستلام' : 'Cash on Delivery')}
-                    </span>
-                  </div>
+        <div className="bg-white rounded-2xl border border-[#DCE5DC] p-4 sm:p-5 space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#EAEFEA] pb-3.5">
+            <div>
+              <h3 className="font-black text-sm sm:text-base text-[#142018]">
+                {isAr ? 'الطلبيات الواردة من المتاجر' : 'Incoming Orders from Stores'}
+              </h3>
+              <p className="text-xs text-[#5F7164] mt-0.5">
+                {isAr
+                  ? 'اعتماد الطلبيات، إسناد السائقين، ومتابعة التسليم الفوري'
+                  : 'Approve orders, dispatch drivers, and track delivery status'}
+              </p>
+            </div>
 
-                  <div className="text-xs text-[#6B7280] mt-1.5">
-                    {isAr ? 'الأصناف: ' : 'Items: '}
-                    {ord.items.map(i => `${isAr ? i.productName : getLocalizedText(i.productName, 'en')} (${i.quantity} ${isAr ? i.unit : getLocalizedText(i.unit, 'en')})`).join(' ، ')}
-                  </div>
-                </div>
-
-                <div className="flex items-center gap-3">
-                  <div className="text-left font-mono font-bold text-base text-[#00A046]">
-                    {formatCurrency(ord.subtotalIQD, currency, language)}
-                  </div>
-
-                  {ord.status === 'pending' && (
-                    <button
-                      onClick={() => handleProgressOrder(ord.id, 'assigned_driver')}
-                      className="px-3 py-1.5 bg-[#00A046] text-white text-xs font-bold rounded-lg hover:bg-[#008a3c] shadow-xs cursor-pointer"
-                    >
-                      {isAr ? 'موافقة وتعيين السائق' : 'Approve & Assign Driver'}
-                    </button>
-                  )}
-
-                  {ord.status === 'assigned_driver' && (
-                    <button
-                      onClick={() => handleProgressOrder(ord.id, 'out_for_delivery')}
-                      className="px-3 py-1.5 bg-blue-600 text-white text-xs font-bold rounded-lg hover:bg-blue-700 shadow-xs cursor-pointer"
-                    >
-                      {isAr ? 'بدء خط التوزيع (خروج الفان)' : 'Dispatch Van (Out for Delivery)'}
-                    </button>
-                  )}
-
-                  {ord.status === 'out_for_delivery' && (
-                    <span className="text-xs font-bold text-purple-700 bg-purple-50 px-3 py-1 rounded-lg border border-purple-200">
-                      {isAr ? `قيد التوصيل (رمز PIN: ${ord.deliveryPin})` : `Out for Delivery (PIN: ${ord.deliveryPin})`}
-                    </span>
-                  )}
-
-                  {ord.status === 'delivered' && (
-                    <span className="text-xs font-bold text-[#15803D] bg-green-50 px-3 py-1 rounded-lg border border-green-200">
-                      {isAr ? 'تم التسليم بنجاح' : 'Delivered Successfully'}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ))}
+            <div className="flex flex-wrap items-center gap-1 bg-[#F4F4EA] border border-[#DCE5DC] p-1 rounded-xl text-xs">
+              {[
+                { id: 'all' as const, labelAr: 'الكل', labelEn: 'All' },
+                { id: 'pending' as const, labelAr: 'قيد الانتظار', labelEn: 'Pending' },
+                { id: 'assigned_driver' as const, labelAr: 'مع السائق', labelEn: 'Assigned' },
+                { id: 'out_for_delivery' as const, labelAr: 'قيد التوصيل', labelEn: 'In Transit' },
+                { id: 'delivered' as const, labelAr: 'مكتملة', labelEn: 'Delivered' }
+              ].map((st) => (
+                <button
+                  key={st.id}
+                  type="button"
+                  onClick={() => setOrderStatusFilter(st.id)}
+                  className={`min-h-[32px] px-2.5 py-1 rounded-lg font-black transition cursor-pointer whitespace-nowrap ${
+                    orderStatusFilter === st.id
+                      ? 'bg-[#0B5D32] text-white shadow-2xs'
+                      : 'text-[#3D5244] hover:text-[#142018]'
+                  }`}
+                >
+                  {isAr ? st.labelAr : st.labelEn}
+                </button>
+              ))}
+            </div>
           </div>
+
+          {filteredIncomingOrders.length === 0 ? (
+            <div className="py-10 text-center text-xs text-[#5F7164] bg-[#FAFBF6] rounded-xl border border-dashed border-[#DCE5DC]">
+              {isAr ? 'لا توجد طلبيات مطابقة لهذه الحالة حالياً.' : 'No orders match the selected status filter.'}
+            </div>
+          ) : (
+            <div className="divide-y divide-[#DCE5DC]">
+              {filteredIncomingOrders.map((ord) => (
+                <div
+                  key={ord.id}
+                  className="py-3.5 first:pt-1 last:pb-1 flex flex-col md:flex-row md:items-center justify-between gap-3"
+                >
+                  <div className="min-w-0 space-y-1">
+                    <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                      <span className="font-mono font-black text-[#142018] tabular-nums">{ord.id}</span>
+                      <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
+                      <span className="font-bold text-[#142018]">
+                        {ord.storeName} ({ord.storeCity})
+                      </span>
+                      <span className="text-[#9CA3AF]" aria-hidden="true">·</span>
+                      <span className="font-bold text-[#0B5D32]">
+                        {ord.paymentMethod === 'credit'
+                          ? isAr ? 'دفع آجل' : 'Credit Term'
+                          : ord.paymentMethod === 'wallet'
+                          ? isAr ? 'محفظة المتجر' : 'Store Wallet'
+                          : isAr ? 'نقداً عند الاستلام' : 'Cash on Delivery'}
+                      </span>
+                    </div>
+
+                    <div className="text-xs text-[#5F7164]">
+                      {isAr ? 'الأصناف: ' : 'Items: '}
+                      {ord.items
+                        .map(
+                          (i) =>
+                            `${isAr ? i.productName : getLocalizedText(i.productName, 'en')} (${i.quantity} ${
+                              isAr ? i.unit : getLocalizedText(i.unit, 'en')
+                            })`
+                        )
+                        .join(' ، ')}
+                    </div>
+
+                    {ord.assignedDriverName && (
+                      <div className="text-[11px] font-bold text-[#3D5244] flex items-center gap-1.5">
+                        <Truck className="w-3.5 h-3.5 text-[#0B5D32]" />
+                        <span>{isAr ? 'السائق المكلّف:' : 'Assigned Driver:'} {ord.assignedDriverName}</span>
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between md:justify-end gap-2 shrink-0">
+                    <div className="font-mono font-black text-base text-[#0B5D32] tabular-nums">
+                      {formatCurrency(ord.subtotalIQD, currency, language)}
+                    </div>
+
+                    <button
+                      type="button"
+                      data-testid={`order-invoice-btn-${ord.id}`}
+                      onClick={() => setSelectedOrderForInvoice(ord)}
+                      className="min-h-[38px] px-3 py-2 rounded-xl border border-[#DCE5DC] bg-[#FAFBF6] hover:bg-[#F4F4EA] text-[#142018] text-xs font-bold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+                    >
+                      <FileText className="w-3.5 h-3.5 text-[#0B5D32]" />
+                      <span>{isAr ? 'الفاتورة والتفاصيل' : 'Invoice & Details'}</span>
+                    </button>
+
+                    {ord.status === 'pending' && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {ord.deliveryType !== 'platform_driver' && fleetData.length > 0 && (
+                          <select
+                            aria-label={isAr ? 'اختيار السائق' : 'Select driver'}
+                            value={inlineDriverChoice[ord.id] || fleetData[0]?.driver.id || ''}
+                            onChange={(e) =>
+                              setInlineDriverChoice((prev) => ({ ...prev, [ord.id]: e.target.value }))
+                            }
+                            className="min-h-[38px] bg-[#FAFBF6] border border-[#DCE5DC] rounded-xl px-2.5 text-xs font-bold text-[#142018]"
+                          >
+                            {fleetData.map((f) => (
+                              <option key={f.driver.id} value={f.driver.id}>
+                                {f.driver.name}
+                              </option>
+                            ))}
+                          </select>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleProgressOrder(
+                              ord.id,
+                              ord.deliveryType === 'platform_driver' ? 'approved' : 'assigned_driver',
+                              ord.deliveryType === 'platform_driver'
+                                ? undefined
+                                : { driverId: inlineDriverChoice[ord.id] || fleetData[0]?.driver.id }
+                            ).catch(() => {})
+                          }
+                          className="min-h-[38px] px-3.5 py-2 bg-[#0B5D32] hover:bg-[#084726] text-white text-xs font-black rounded-xl transition cursor-pointer whitespace-nowrap"
+                        >
+                          {ord.deliveryType === 'platform_driver'
+                            ? isAr ? 'اعتماد للمنصة' : 'Approve'
+                            : isAr ? 'موافقة وتعيين السائق' : 'Approve & Assign Driver'}
+                        </button>
+                      </div>
+                    )}
+
+                    {ord.status === 'assigned_driver' && (
+                      <button
+                        type="button"
+                        onClick={() => handleProgressOrder(ord.id, 'out_for_delivery').catch(() => {})}
+                        className="min-h-[38px] px-3.5 py-2 bg-[#142018] hover:bg-black text-white text-xs font-black rounded-xl transition cursor-pointer whitespace-nowrap"
+                      >
+                        {isAr ? 'بدء خط التوزيع (خروج الفان)' : 'Dispatch Van (Out for Delivery)'}
+                      </button>
+                    )}
+
+                    {ord.status === 'out_for_delivery' && (
+                      <span className="text-xs font-bold text-[#B45309] bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200 font-mono tabular-nums">
+                        {isAr ? `قيد التوصيل (PIN: ${ord.deliveryPin})` : `In Transit (PIN: ${ord.deliveryPin})`}
+                      </span>
+                    )}
+
+                    {ord.status === 'delivered' && (
+                      <span className="text-xs font-bold text-[#0B5D32] bg-[#EFF7F1] px-3 py-1.5 rounded-lg border border-[#CBE0D0]">
+                        {isAr ? 'تم التسليم بنجاح' : 'Delivered Successfully'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -1183,26 +1628,26 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
           <div className="space-y-4">
             {/* Fleet KPI Summary Strip */}
             <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-              <div className="bg-white rounded-xl border border-[#E5E7EB] p-3.5">
-                <div className="text-[11px] font-bold text-[#6B7280]">{isAr ? 'الفانات النشطة' : 'Active Vans'}</div>
-                <div className="text-lg font-black font-mono tabular-nums text-[#00A046] mt-1">
+              <div className="bg-white rounded-2xl border border-[#DCE5DC] p-3.5">
+                <div className="text-[11px] font-bold text-[#5F7164]">{isAr ? 'الفانات النشطة' : 'Active Vans'}</div>
+                <div className="text-lg font-black font-mono tabular-nums text-[#0B5D32] mt-1">
                   {activeFleetCount} / {fleetData.length}
                 </div>
               </div>
-              <div className="bg-white rounded-xl border border-[#E5E7EB] p-3.5">
-                <div className="text-[11px] font-bold text-[#6B7280]">{isAr ? 'الكاش الميداني بالعهدة' : 'Field Cash Custody'}</div>
-                <div className="text-lg font-black font-mono tabular-nums text-[#1F2328] mt-1">
+              <div className="bg-white rounded-2xl border border-[#DCE5DC] p-3.5">
+                <div className="text-[11px] font-bold text-[#5F7164]">{isAr ? 'الكاش الميداني بالعهدة' : 'Field Cash Custody'}</div>
+                <div className="text-lg font-black font-mono tabular-nums text-[#142018] mt-1">
                   {formatCurrency(totalFleetCash, currency, language)}
                 </div>
               </div>
-              <div className="bg-white rounded-xl border border-[#E5E7EB] p-3.5">
-                <div className="text-[11px] font-bold text-[#6B7280]">{isAr ? 'مبيعات وتحصيلات اليوم' : "Today's Fleet Volume"}</div>
-                <div className="text-lg font-black font-mono tabular-nums text-[#00A046] mt-1">
+              <div className="bg-white rounded-2xl border border-[#DCE5DC] p-3.5">
+                <div className="text-[11px] font-bold text-[#5F7164]">{isAr ? 'مبيعات وتحصيلات اليوم' : "Today's Fleet Volume"}</div>
+                <div className="text-lg font-black font-mono tabular-nums text-[#0B5D32] mt-1">
                   {formatCurrency(totalFleetSales, currency, language)}
                 </div>
               </div>
-              <div className="bg-white rounded-xl border border-[#E5E7EB] p-3.5">
-                <div className="text-[11px] font-bold text-[#6B7280]">{isAr ? 'عمولات المناديب المستحقة' : 'Estimated Commissions'}</div>
+              <div className="bg-white rounded-2xl border border-[#DCE5DC] p-3.5">
+                <div className="text-[11px] font-bold text-[#5F7164]">{isAr ? 'عمولات المناديب المستحقة' : 'Estimated Commissions'}</div>
                 <div className="text-lg font-black font-mono tabular-nums text-amber-700 mt-1">
                   {formatCurrency(totalFleetCommissions, currency, language)}
                 </div>
@@ -1218,16 +1663,16 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                   <div className="bg-amber-50/80 border-b border-amber-200 px-4 py-3 flex items-center justify-between gap-2 flex-wrap">
                     <div className="flex items-center gap-2">
                       <Package className="w-4 h-4 text-amber-700" />
-                      <h3 className="text-sm font-black text-[#1F2328]">
+                      <h3 className="text-sm font-black text-[#142018]">
                         {isAr ? 'طلبات تجهيز الفانات (موافقة المورد / المحاسب)' : 'Van Restock Requests (Supplier / Accountant Approval)'}
                       </h3>
                       {pendingReqs.length > 0 && (
-                        <span className="text-[10.5px] font-black px-2 py-0.5 rounded-full bg-amber-500 text-white font-mono">
+                        <span className="text-[10.5px] font-black px-2 py-0.5 rounded-md bg-amber-600 text-white font-mono tabular-nums">
                           {pendingReqs.length} {isAr ? 'بانتظار الموافقة' : 'Pending'}
                         </span>
                       )}
                     </div>
-                    <span className="text-[11px] text-[#6B7280]">
+                    <span className="text-[11px] text-[#5F7164]">
                       {isAr ? 'عند الموافقة تُضاف الأصناف تلقائياً إلى كاشير السائق' : 'Approved items sync automatically to the Van Cashier'}
                     </span>
                   </div>
@@ -1240,27 +1685,27 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                         return sum + qty * item.unitPriceIQD;
                       }, 0);
                       return (
-                        <div key={req.id} className="rounded-xl border border-[#E5E7EB] bg-[#F7F8FA] p-3.5 space-y-3">
+                        <div key={req.id} className="rounded-xl border border-[#DCE5DC] bg-[#FAFBF6] p-3.5 space-y-3">
                           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                             <div>
                               <div className="flex items-center gap-2 flex-wrap">
-                                <span className="font-black text-xs text-[#1F2328]">{req.driverName}</span>
-                                <span className="text-[10.5px] text-[#6B7280]">({req.vanWarehouseName})</span>
-                                <span className="text-[10px] font-mono text-[#6B7280]">{req.id}</span>
+                                <span className="font-black text-xs text-[#142018]">{req.driverName}</span>
+                                <span className="text-[10.5px] text-[#5F7164]">({req.vanWarehouseName})</span>
+                                <span className="text-[10px] font-mono text-[#5F7164]">{req.id}</span>
                               </div>
                               {req.notes && (
                                 <p className="text-[11px] text-amber-800 mt-0.5">{req.notes}</p>
                               )}
                             </div>
                             <div className="text-end">
-                              <div className="text-[10px] text-[#6B7280]">{isAr ? 'إجمالي قيمة التجهيز' : 'Estimated Load Value'}</div>
-                              <div className="text-sm font-black font-mono text-[#00A046] tabular-nums">
+                              <div className="text-[10px] text-[#5F7164]">{isAr ? 'إجمالي قيمة التجهيز' : 'Estimated Load Value'}</div>
+                              <div className="text-sm font-black font-mono text-[#0B5D32] tabular-nums">
                                 {formatCurrency(dynamicTotal, currency, language)}
                               </div>
                             </div>
                           </div>
 
-                          <div className="bg-white rounded-lg border border-[#E5E7EB] divide-y divide-[#F1F3F5]">
+                          <div className="bg-white rounded-lg border border-[#DCE5DC] divide-y divide-[#F1F3F5]">
                             {(req.items || []).map((item: any) => {
                               const currentQty = adjMap[item.barcode] ?? item.requestedQuantity;
                               const catalogMatch = fleetCatalog.find((p) => p.barcode === item.barcode);
@@ -1277,7 +1722,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                               return (
                                 <div key={item.barcode} className="px-3 py-2.5 flex items-center justify-between gap-2.5 text-xs">
                                   <div className="flex items-center gap-2.5 min-w-0">
-                                    <div className="w-10 h-10 rounded-lg bg-white border border-[#E5E7EB] p-1 flex items-center justify-center shrink-0">
+                                    <div className="w-10 h-10 rounded-lg bg-white border border-[#DCE5DC] p-1 flex items-center justify-center shrink-0">
                                       <img
                                         src={itemThumb}
                                         alt={item.productName}
@@ -1286,13 +1731,13 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                       />
                                     </div>
                                     <div className="min-w-0">
-                                      <div className="font-bold text-[#1F2328] truncate flex items-center gap-1.5">
+                                      <div className="font-bold text-[#142018] truncate flex items-center gap-1.5">
                                         <span className={`w-5 h-5 rounded-md border inline-flex items-center justify-center shrink-0 ${catBg}`}>
                                           <CatIcon className={`w-3 h-3 ${catColor}`} />
                                         </span>
                                         <span className="truncate">{item.productName}</span>
                                       </div>
-                                      <div className="text-[10.5px] text-[#6B7280] mt-0.5 tabular-nums">
+                                      <div className="text-[10.5px] text-[#5F7164] mt-0.5 tabular-nums">
                                         {item.unit} · {formatCurrency(item.unitPriceIQD, currency, language)}
                                         {' · '}
                                         {isAr ? `المطلوب: ${item.requestedQuantity}` : `Req: ${item.requestedQuantity}`}
@@ -1300,7 +1745,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                     </div>
                                   </div>
 
-                                  <div className="flex items-center gap-1 bg-[#F7F8FA] border border-[#E5E7EB] rounded-lg p-0.5 shrink-0">
+                                  <div className="flex items-center gap-1 bg-[#FAFBF6] border border-[#DCE5DC] rounded-lg p-0.5 shrink-0">
                                     <button
                                       type="button"
                                       onClick={() =>
@@ -1312,7 +1757,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                           }
                                         }))
                                       }
-                                      className="w-7 h-7 rounded-md bg-white hover:bg-gray-100 border border-[#E5E7EB] flex items-center justify-center text-[#1F2328] cursor-pointer"
+                                      className="w-7 h-7 rounded-md bg-white hover:bg-gray-100 border border-[#DCE5DC] flex items-center justify-center text-[#142018] cursor-pointer"
                                       aria-label={isAr ? 'إنقاص الكمية' : 'Decrease quantity'}
                                     >
                                       <Minus className="w-3.5 h-3.5" />
@@ -1341,7 +1786,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                           }
                                         }))
                                       }
-                                      className="w-7 h-7 rounded-md bg-[#00A046] hover:bg-[#008a3c] text-white flex items-center justify-center cursor-pointer"
+                                      className="w-7 h-7 rounded-md bg-[#0B5D32] hover:bg-[#084726] text-white flex items-center justify-center cursor-pointer"
                                       aria-label={isAr ? 'زيادة الكمية' : 'Increase quantity'}
                                     >
                                       <Plus className="w-3.5 h-3.5" />
@@ -1365,7 +1810,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                               type="button"
                               disabled={processingLoadReqId === req.id}
                               onClick={() => handleApproveLoadRequest(req.id)}
-                              className="px-4 py-2 rounded-lg bg-[#00A046] hover:bg-[#008a3c] text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-50"
+                              className="px-4 py-2 rounded-lg bg-[#0B5D32] hover:bg-[#084726] text-white text-xs font-black shadow-xs cursor-pointer disabled:opacity-50"
                             >
                               {processingLoadReqId === req.id
                                 ? isAr ? 'جاري التحميل...' : 'Approving...'
@@ -1378,25 +1823,25 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
 
                     {recentResolvedReqs.length > 0 && (
                       <div className="pt-2 border-t border-[#F1F3F5] space-y-1.5">
-                        <div className="text-[11px] font-bold text-[#6B7280]">
+                        <div className="text-[11px] font-bold text-[#5F7164]">
                           {isAr ? 'آخر طلبات التجهيز المعالجة:' : 'Recently Processed Load Requests:'}
                         </div>
                         {recentResolvedReqs.map((req: any) => (
-                          <div key={req.id} className="flex items-center justify-between text-xs bg-[#F7F8FA] px-3 py-2 rounded-lg">
+                          <div key={req.id} className="flex items-center justify-between text-xs bg-[#FAFBF6] px-3 py-2 rounded-lg">
                             <div className="flex items-center gap-2">
-                              <span className="font-bold text-[#1F2328]">{req.driverName}</span>
-                              <span className="text-[10.5px] text-[#6B7280]">
+                              <span className="font-bold text-[#142018]">{req.driverName}</span>
+                              <span className="text-[10.5px] text-[#5F7164]">
                                 ({(req.items || []).length} {isAr ? 'أصناف' : 'items'})
                               </span>
                             </div>
                             <div className="flex items-center gap-2">
-                              <span className="font-mono font-bold text-[#1F2328] tabular-nums">
+                              <span className="font-mono font-bold text-[#142018] tabular-nums">
                                 {formatCurrency(req.totalValueIQD || 0, currency, language)}
                               </span>
                               <span
                                 className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
                                   req.status === 'approved'
-                                    ? 'bg-emerald-50 text-[#00A046]'
+                                    ? 'bg-emerald-50 text-[#0B5D32]'
                                     : 'bg-red-50 text-red-700'
                                 }`}
                               >
@@ -1426,13 +1871,13 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                       onClick={() => setSelectedDriverId(item.driver.id)}
                       className={`px-3.5 py-2 rounded-xl border text-xs font-bold flex items-center gap-2 transition cursor-pointer shrink-0 ${
                         isSelected
-                          ? 'bg-[#00A046] text-white border-[#00A046] shadow-xs'
-                          : 'bg-white text-[#1F2328] border-[#E5E7EB] hover:border-[#00A046]/50'
+                          ? 'bg-[#0B5D32] text-white border-[#0B5D32] shadow-xs'
+                          : 'bg-white text-[#142018] border-[#DCE5DC] hover:border-[#0B5D32]/50'
                       }`}
                     >
                       <Truck className="w-4 h-4" />
                       <span>{item.driver.name}</span>
-                      <span className={`text-[10px] font-mono ${isSelected ? 'text-emerald-100' : 'text-[#6B7280]'}`}>
+                      <span className={`text-[10px] font-mono ${isSelected ? 'text-emerald-100' : 'text-[#5F7164]'}`}>
                         ({item.totalRemainingUnits} {isAr ? 'وحدة' : 'u'})
                       </span>
                     </button>
@@ -1444,7 +1889,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                 <button
                   type="button"
                   onClick={() => loadFleetData()}
-                  className="p-2 rounded-xl bg-white border border-[#E5E7EB] hover:border-[#00A046] text-[#6B7280] cursor-pointer"
+                  className="p-2 rounded-xl bg-white border border-[#DCE5DC] hover:border-[#0B5D32] text-[#5F7164] cursor-pointer"
                   title={isAr ? 'تحديث بيانات الأسطول' : 'Refresh Fleet'}
                 >
                   <RefreshCw className={`w-4 h-4 ${loadingFleet ? 'animate-spin' : ''}`} />
@@ -1452,7 +1897,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                 <button
                   type="button"
                   onClick={() => setShowAddDriverModal(true)}
-                  className="px-3.5 py-2 rounded-xl bg-[#1F2328] hover:bg-black text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="px-3.5 py-2 rounded-xl bg-[#142018] hover:bg-black text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>{isAr ? 'إضافة فان / سائق جديد' : 'Add Van / Driver'}</span>
@@ -1466,20 +1911,20 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                 {/* Left 7 Cols: Driver Info + Morning Load-Out + Van Inventory */}
                 <div className="lg:col-span-7 space-y-4">
                   {/* Driver & Target Card */}
-                  <div className="bg-white rounded-xl border border-[#E5E7EB] p-4 space-y-3">
+                  <div className="bg-white rounded-xl border border-[#DCE5DC] p-4 space-y-3">
                     <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <div className="w-11 h-11 rounded-xl bg-emerald-50 text-[#00A046] flex items-center justify-center shrink-0">
+                        <div className="w-11 h-11 rounded-xl bg-emerald-50 text-[#0B5D32] flex items-center justify-center shrink-0">
                           <Truck className="w-5 h-5" />
                         </div>
                         <div>
                           <div className="flex items-center gap-2 flex-wrap">
-                            <h4 className="font-black text-sm text-[#1F2328]">{selectedFleet.driver.name}</h4>
-                            <span className="text-[10.5px] font-mono text-[#6B7280]">{selectedFleet.driver.vehiclePlate}</span>
+                            <h4 className="font-black text-sm text-[#142018]">{selectedFleet.driver.name}</h4>
+                            <span className="text-[10.5px] font-mono text-[#5F7164]">{selectedFleet.driver.vehiclePlate}</span>
                             <span
                               className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
                                 selectedFleet.driver.isActiveShift
-                                  ? 'bg-emerald-50 text-[#00A046]'
+                                  ? 'bg-emerald-50 text-[#0B5D32]'
                                   : 'bg-amber-50 text-amber-700'
                               }`}
                             >
@@ -1488,32 +1933,32 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                 : isAr ? 'وردية مغلقة' : 'Shift Closed'}
                             </span>
                           </div>
-                          <p className="text-xs text-[#6B7280] mt-0.5">
+                          <p className="text-xs text-[#5F7164] mt-0.5">
                             {selectedFleet.driver.vanWarehouseName} · {selectedFleet.driver.vehicleModel}
                           </p>
                         </div>
                       </div>
 
                       <div className="text-end">
-                        <div className="text-[10.5px] text-[#6B7280]">{isAr ? 'الكاش بالعهدة الآن' : 'Cash Custody'}</div>
-                        <div className="text-base font-black font-mono tabular-nums text-[#00A046]">
+                        <div className="text-[10.5px] text-[#5F7164]">{isAr ? 'الكاش بالعهدة الآن' : 'Cash Custody'}</div>
+                        <div className="text-base font-black font-mono tabular-nums text-[#0B5D32]">
                           {formatCurrency(selectedFleet.driver.currentCashCollectedIQD || 0, currency, language)}
                         </div>
                       </div>
                     </div>
 
                     {selectedFleet.commissionSummary && (
-                      <div className="pt-2.5 border-t border-[#E5E7EB] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                      <div className="pt-2.5 border-t border-[#DCE5DC] grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                         <div className="sm:col-span-2 space-y-1">
                           <div className="flex justify-between font-bold">
-                            <span className="text-[#6B7280]">{isAr ? 'نسبة إنجاز الهدف اليومي' : 'Daily Target Progress'}</span>
-                            <span className="font-mono text-[#00A046] tabular-nums">
+                            <span className="text-[#5F7164]">{isAr ? 'نسبة إنجاز الهدف اليومي' : 'Daily Target Progress'}</span>
+                            <span className="font-mono text-[#0B5D32] tabular-nums">
                               {selectedFleet.commissionSummary.targetProgressPercent}%
                             </span>
                           </div>
                           <div className="w-full h-2 rounded-full bg-gray-100 overflow-hidden">
                             <div
-                              className="h-full rounded-full bg-[#00A046]"
+                              className="h-full rounded-full bg-[#0B5D32]"
                               style={{ width: `${selectedFleet.commissionSummary.targetProgressPercent}%` }}
                             />
                           </div>
@@ -1521,7 +1966,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                         <div className="flex items-center gap-2 sm:justify-end">
                           <Award className="w-4 h-4 text-amber-600 shrink-0" />
                           <div>
-                            <div className="text-[10px] text-[#6B7280]">
+                            <div className="text-[10px] text-[#5F7164]">
                               {isAr ? `العمولة (${selectedFleet.commissionSummary.commissionRatePercent}%)` : 'Commission'}
                             </div>
                             <div className="font-mono font-black text-amber-700 tabular-nums">
@@ -1575,12 +2020,12 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                     );
 
                     return (
-                      <div className="bg-white rounded-xl border border-[#E5E7EB] p-4 space-y-3.5">
+                      <div className="bg-white rounded-xl border border-[#DCE5DC] p-4 space-y-3.5">
                         {/* Header + Strict Isolation Mode Switcher */}
                         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 pb-2.5 border-b border-[#F1F3F5]">
                           <div>
-                            <h4 className="font-black text-sm text-[#1F2328] flex items-center gap-1.5">
-                              <Package className="w-4 h-4 text-[#00A046]" />
+                            <h4 className="font-black text-sm text-[#142018] flex items-center gap-1.5">
+                              <Package className="w-4 h-4 text-[#0B5D32]" />
                               <span>
                                 {vanStockSubMode === 'load_cashier'
                                   ? isAr
@@ -1591,7 +2036,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                   : 'Current Van Stock (Isolated)'}
                               </span>
                             </h4>
-                            <p className="text-[11px] text-[#6B7280] mt-0.5">
+                            <p className="text-[11px] text-[#5F7164] mt-0.5">
                               {vanStockSubMode === 'load_cashier'
                                 ? isAr
                                   ? 'اضغط على أي صنف مصغّر لإضافته إلى سلة التحميل الصباحي، مع عزل مخزون الفان الحالي في تبويب مستقل.'
@@ -1609,7 +2054,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                               onClick={() => setVanStockSubMode('load_cashier')}
                               className={`px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 ${
                                 vanStockSubMode === 'load_cashier'
-                                  ? 'bg-[#00A046] text-white shadow-2xs'
+                                  ? 'bg-[#0B5D32] text-white shadow-2xs'
                                   : 'text-[#4B6352] hover:text-[#142018]'
                               }`}
                             >
@@ -1621,7 +2066,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                               onClick={() => setVanStockSubMode('current_stock')}
                               className={`px-3 py-1.5 rounded-lg transition cursor-pointer whitespace-nowrap flex items-center justify-center gap-1.5 tabular-nums ${
                                 vanStockSubMode === 'current_stock'
-                                  ? 'bg-[#1F2328] text-white shadow-2xs'
+                                  ? 'bg-[#142018] text-white shadow-2xs'
                                   : 'text-[#4B6352] hover:text-[#142018]'
                               }`}
                             >
@@ -1641,7 +2086,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                             <div className="space-y-2">
                               <div className="flex items-center gap-2">
                                 <div className="relative flex-1">
-                                  <Search className="w-3.5 h-3.5 text-[#6B7280] absolute top-1/2 -translate-y-1/2 start-3" />
+                                  <Search className="w-3.5 h-3.5 text-[#5F7164] absolute top-1/2 -translate-y-1/2 start-3" />
                                   <input
                                     type="text"
                                     value={loadProductSearch}
@@ -1651,13 +2096,13 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                         ? 'ابحث بالاسم أو القسم أو الباركود...'
                                         : 'Search by name, category, barcode...'
                                     }
-                                    className="w-full h-9 bg-[#F7F8FA] border border-[#E5E7EB] focus:border-[#00A046] focus:bg-white rounded-xl ps-8 pe-8 text-xs font-bold focus:outline-hidden"
+                                    className="w-full h-9 bg-[#FAFBF6] border border-[#DCE5DC] focus:border-[#0B5D32] focus:bg-white rounded-xl ps-8 pe-8 text-xs font-bold focus:outline-hidden"
                                   />
                                   {loadProductSearch && (
                                     <button
                                       type="button"
                                       onClick={() => setLoadProductSearch('')}
-                                      className="absolute top-1/2 -translate-y-1/2 end-2.5 text-[#6B7280] hover:text-[#1F2328] cursor-pointer"
+                                      className="absolute top-1/2 -translate-y-1/2 end-2.5 text-[#5F7164] hover:text-[#142018] cursor-pointer"
                                       aria-label={isAr ? 'مسح البحث' : 'Clear search'}
                                     >
                                       <X className="w-3.5 h-3.5" />
@@ -1672,7 +2117,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                     onClick={() => setLoadCatalogView('mini')}
                                     className={`w-8 h-8 rounded-lg flex items-center justify-center transition cursor-pointer ${
                                       loadCatalogView === 'mini'
-                                        ? 'bg-[#00A046] text-white shadow-2xs'
+                                        ? 'bg-[#0B5D32] text-white shadow-2xs'
                                         : 'text-[#4B6352] hover:text-[#142018]'
                                     }`}
                                     title={isAr ? 'عرض مصغّر' : 'Mini Grid'}
@@ -1685,7 +2130,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                     onClick={() => setLoadCatalogView('grid')}
                                     className={`w-8 h-8 rounded-lg flex items-center justify-center transition cursor-pointer ${
                                       loadCatalogView === 'grid'
-                                        ? 'bg-[#00A046] text-white shadow-2xs'
+                                        ? 'bg-[#0B5D32] text-white shadow-2xs'
                                         : 'text-[#4B6352] hover:text-[#142018]'
                                     }`}
                                     title={isAr ? 'عرض شبكي' : 'Grid View'}
@@ -1698,7 +2143,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                     onClick={() => setLoadCatalogView('list')}
                                     className={`w-8 h-8 rounded-lg flex items-center justify-center transition cursor-pointer ${
                                       loadCatalogView === 'list'
-                                        ? 'bg-[#00A046] text-white shadow-2xs'
+                                        ? 'bg-[#0B5D32] text-white shadow-2xs'
                                         : 'text-[#4B6352] hover:text-[#142018]'
                                     }`}
                                     title={isAr ? 'عرض قائمة' : 'List View'}
@@ -1716,8 +2161,8 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                     onClick={() => setLoadCategoryFilter('الكل')}
                                     className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold transition cursor-pointer shrink-0 whitespace-nowrap ${
                                       loadCategoryFilter === 'الكل'
-                                        ? 'bg-[#00A046] border-[#00A046] text-white'
-                                        : 'bg-[#F7F8FA] border-[#E5E7EB] text-[#4B6352] hover:border-[#00A046]/50'
+                                        ? 'bg-[#0B5D32] border-[#0B5D32] text-white'
+                                        : 'bg-[#FAFBF6] border-[#DCE5DC] text-[#4B6352] hover:border-[#0B5D32]/50'
                                     }`}
                                   >
                                     {isAr ? 'الكل' : 'All'}
@@ -1732,8 +2177,8 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                         onClick={() => setLoadCategoryFilter(cat)}
                                         className={`px-2.5 py-1 rounded-lg border text-[11px] font-bold flex items-center gap-1 transition cursor-pointer shrink-0 whitespace-nowrap ${
                                           active
-                                            ? 'bg-[#00A046] border-[#00A046] text-white'
-                                            : 'bg-[#F7F8FA] border-[#E5E7EB] text-[#4B6352] hover:border-[#00A046]/50'
+                                            ? 'bg-[#0B5D32] border-[#0B5D32] text-white'
+                                            : 'bg-[#FAFBF6] border-[#DCE5DC] text-[#4B6352] hover:border-[#0B5D32]/50'
                                         }`}
                                       >
                                         <CatIcon className="w-3 h-3 shrink-0" />
@@ -1747,7 +2192,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
 
                             {/* Product Cashier Views (Mini / Grid / List) */}
                             {filteredCashierProducts.length === 0 ? (
-                              <div className="py-8 text-center text-xs text-[#6B7280] font-bold bg-[#F7F8FA] rounded-xl border border-dashed border-[#E5E7EB]">
+                              <div className="py-8 text-center text-xs text-[#5F7164] font-bold bg-[#FAFBF6] rounded-xl border border-dashed border-[#DCE5DC]">
                                 {isAr ? 'لا توجد أصناف مطابقة للبحث في الكتالوج.' : 'No matching catalog products.'}
                               </div>
                             ) : loadCatalogView === 'mini' ? (
@@ -1770,8 +2215,8 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                       onClick={() => handleAdjustMorningBasket(prod.barcode, 1)}
                                       className={`group rounded-xl border bg-white p-1.5 flex flex-col justify-between transition-all cursor-pointer select-none ${
                                         qtyInBasket > 0
-                                          ? 'border-[#00A046] ring-1 ring-[#00A046]/25 shadow-2xs bg-[#ECFDF5]/20'
-                                          : 'border-[#DCE5DC] hover:border-[#00A046]/60'
+                                          ? 'border-[#0B5D32] ring-1 ring-[#0B5D32]/25 shadow-2xs bg-[#ECFDF5]/20'
+                                          : 'border-[#DCE5DC] hover:border-[#0B5D32]/60'
                                       }`}
                                     >
                                       <div className="relative h-14 sm:h-16 w-full rounded-lg bg-white p-1 mb-1 flex items-center justify-center overflow-hidden border border-[#F1F5F2]">
@@ -1790,7 +2235,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                         </span>
 
                                         {qtyInBasket > 0 && (
-                                          <span className="absolute top-1 end-1 min-w-[18px] h-[18px] px-1 rounded-md bg-[#00A046] text-white text-[9.5px] font-black font-mono tabular-nums flex items-center justify-center shadow-xs">
+                                          <span className="absolute top-1 end-1 min-w-[18px] h-[18px] px-1 rounded-md bg-[#0B5D32] text-white text-[9.5px] font-black font-mono tabular-nums flex items-center justify-center shadow-xs">
                                             {qtyInBasket}
                                           </span>
                                         )}
@@ -1816,7 +2261,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                                 e.stopPropagation();
                                                 handleAdjustMorningBasket(prod.barcode, 1);
                                               }}
-                                              className="w-6 h-6 rounded-md bg-[#00A046] hover:bg-[#008a3c] text-white flex items-center justify-center transition cursor-pointer shrink-0"
+                                              className="w-6 h-6 rounded-md bg-[#0B5D32] hover:bg-[#084726] text-white flex items-center justify-center transition cursor-pointer shrink-0"
                                               aria-label={isAr ? 'إضافة للتحميل' : 'Add to load'}
                                             >
                                               <Plus className="w-3 h-3 stroke-[2.5]" />
@@ -1824,7 +2269,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                           ) : (
                                             <div
                                               onClick={(e) => e.stopPropagation()}
-                                              className="h-6 flex items-center bg-[#00A046] text-white rounded-md overflow-hidden shrink-0"
+                                              className="h-6 flex items-center bg-[#0B5D32] text-white rounded-md overflow-hidden shrink-0"
                                             >
                                               <button
                                                 type="button"
@@ -1870,8 +2315,8 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                       onClick={() => handleAdjustMorningBasket(prod.barcode, 1)}
                                       className={`group rounded-2xl border bg-white p-2.5 flex flex-col justify-between transition-all cursor-pointer select-none ${
                                         qtyInBasket > 0
-                                          ? 'border-[#00A046] ring-1 ring-[#00A046]/25 shadow-xs bg-[#ECFDF5]/20'
-                                          : 'border-[#DCE5DC] hover:border-[#00A046]/60'
+                                          ? 'border-[#0B5D32] ring-1 ring-[#0B5D32]/25 shadow-xs bg-[#ECFDF5]/20'
+                                          : 'border-[#DCE5DC] hover:border-[#0B5D32]/60'
                                       }`}
                                     >
                                       <div className="relative h-24 w-full rounded-xl bg-white p-1.5 mb-2 flex items-center justify-center overflow-hidden border border-[#F1F5F2]">
@@ -1888,7 +2333,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                           <CatIcon className={`w-3 h-3 ${catColor}`} />
                                         </span>
                                         {qtyInBasket > 0 && (
-                                          <span className="absolute top-1.5 end-1.5 min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#00A046] text-white text-[10.5px] font-black font-mono tabular-nums flex items-center justify-center shadow-xs">
+                                          <span className="absolute top-1.5 end-1.5 min-w-[22px] h-[22px] px-1.5 rounded-full bg-[#0B5D32] text-white text-[10.5px] font-black font-mono tabular-nums flex items-center justify-center shadow-xs">
                                             {qtyInBasket}
                                           </span>
                                         )}
@@ -1899,7 +2344,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                           <h5 className="text-xs font-black text-[#142018] line-clamp-2 leading-snug min-h-[32px]">
                                             {prod.nameAr}
                                           </h5>
-                                          <div className="text-[10.5px] text-[#6B7280] truncate mt-0.5">
+                                          <div className="text-[10.5px] text-[#5F7164] truncate mt-0.5">
                                             {prod.unit}
                                           </div>
                                         </div>
@@ -1916,7 +2361,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                                 e.stopPropagation();
                                                 handleAdjustMorningBasket(prod.barcode, 1);
                                               }}
-                                              className="h-7 px-2.5 rounded-lg bg-[#00A046] hover:bg-[#008a3c] text-white text-[11px] font-bold flex items-center gap-1 transition cursor-pointer shrink-0"
+                                              className="h-7 px-2.5 rounded-lg bg-[#0B5D32] hover:bg-[#084726] text-white text-[11px] font-bold flex items-center gap-1 transition cursor-pointer shrink-0"
                                             >
                                               <Plus className="w-3 h-3 stroke-[2.5]" />
                                               <span>{isAr ? 'أضف' : 'Add'}</span>
@@ -1924,7 +2369,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                           ) : (
                                             <div
                                               onClick={(e) => e.stopPropagation()}
-                                              className="h-7 flex items-center bg-[#00A046] text-white rounded-lg overflow-hidden shrink-0"
+                                              className="h-7 flex items-center bg-[#0B5D32] text-white rounded-lg overflow-hidden shrink-0"
                                             >
                                               <button
                                                 type="button"
@@ -2009,13 +2454,13 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                           <button
                                             type="button"
                                             onClick={() => handleAdjustMorningBasket(prod.barcode, 1)}
-                                            className="h-8 px-3 rounded-xl bg-[#00A046] hover:bg-[#008a3c] text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
+                                            className="h-8 px-3 rounded-xl bg-[#0B5D32] hover:bg-[#084726] text-white text-xs font-bold flex items-center gap-1 cursor-pointer"
                                           >
                                             <Plus className="w-3.5 h-3.5" />
                                             <span>{isAr ? 'أضف' : 'Add'}</span>
                                           </button>
                                         ) : (
-                                          <div className="h-8 flex items-center bg-[#00A046] text-white rounded-xl overflow-hidden">
+                                          <div className="h-8 flex items-center bg-[#0B5D32] text-white rounded-xl overflow-hidden">
                                             <button
                                               type="button"
                                               onClick={() => handleAdjustMorningBasket(prod.barcode, -1)}
@@ -2043,7 +2488,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                             )}
 
                             {/* Cashier Load-Out Dispatch Footer Bar */}
-                            <div className="bg-[#F7F8FA] border border-[#DCE5DC] rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                            <div className="bg-[#FAFBF6] border border-[#DCE5DC] rounded-xl p-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                               <div className="min-w-0 text-xs tabular-nums">
                                 {basketEntries.length === 0 ? (
                                   <span className="text-[#5F7164] font-bold">
@@ -2059,7 +2504,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                         : `Load Basket: ${basketEntries.length} items · ${basketUnitsCount} units`}
                                     </span>
                                     <span className="text-[#CBD5E1]" aria-hidden="true">|</span>
-                                    <span className="font-mono font-black text-[#00A046]">
+                                    <span className="font-mono font-black text-[#0B5D32]">
                                       {formatCurrency(basketTotalIQD, currency, language)}
                                     </span>
                                   </div>
@@ -2080,7 +2525,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                   type="button"
                                   disabled={basketEntries.length === 0 || isLoadingStock}
                                   onClick={handleDispatchMorningLoadBasket}
-                                  className="h-9 px-4 rounded-xl bg-[#00A046] hover:bg-[#008a3c] disabled:bg-gray-300 text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap"
+                                  className="h-9 px-4 rounded-xl bg-[#0B5D32] hover:bg-[#084726] disabled:bg-gray-300 text-white font-black text-xs flex items-center justify-center gap-1.5 cursor-pointer transition whitespace-nowrap"
                                 >
                                   <Check className="w-4 h-4 stroke-[2.5]" />
                                   <span>
@@ -2099,15 +2544,15 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                         ) : (
                           /* Isolated Current Van Stock Tab (Completely Separated from Load Cashier) */
                           <div className="space-y-3">
-                            <div className="bg-[#F7F8FA] border border-[#E5E7EB] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
+                            <div className="bg-[#FAFBF6] border border-[#DCE5DC] rounded-xl px-3 py-2 flex flex-wrap items-center justify-between gap-2 text-xs tabular-nums">
                               <span className="font-bold text-[#4B6352]">
                                 {isAr ? 'ملخص عهدة الفان الحالية:' : 'Current Van Custody Summary:'}
                               </span>
                               <div className="flex items-center gap-3 font-mono font-bold">
-                                <span className="text-[#1F2328]">
+                                <span className="text-[#142018]">
                                   {isAr ? `محمّل ${selectedFleet.totalLoadedUnits}` : `Loaded ${selectedFleet.totalLoadedUnits}`}
                                 </span>
-                                <span className="text-[#00A046]">
+                                <span className="text-[#0B5D32]">
                                   {isAr ? `مباع ${selectedFleet.totalSoldUnits}` : `Sold ${selectedFleet.totalSoldUnits}`}
                                 </span>
                                 <span className="text-[#0B5D32] font-black">
@@ -2118,7 +2563,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
 
                             <div className="divide-y divide-[#F1F3F5]">
                               {selectedFleet.inventory.length === 0 ? (
-                                <div className="py-8 text-center text-xs text-[#6B7280] font-bold space-y-2">
+                                <div className="py-8 text-center text-xs text-[#5F7164] font-bold space-y-2">
                                   <p>
                                     {isAr
                                       ? 'لا توجد أصناف محمّلة في هذا الفان حالياً.'
@@ -2127,7 +2572,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                   <button
                                     type="button"
                                     onClick={() => setVanStockSubMode('load_cashier')}
-                                    className="px-3.5 py-1.5 rounded-xl bg-[#00A046] text-white text-xs font-black cursor-pointer"
+                                    className="px-3.5 py-1.5 rounded-xl bg-[#0B5D32] text-white text-xs font-black cursor-pointer"
                                   >
                                     {isAr ? 'الانتقال إلى كاشير التحميل' : 'Go to Load Cashier'}
                                   </button>
@@ -2152,7 +2597,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                       className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs"
                                     >
                                       <div className="flex items-center gap-2.5 min-w-0 flex-1">
-                                        <div className="w-12 h-12 rounded-xl bg-white border border-[#E5E7EB] p-1 flex items-center justify-center shrink-0">
+                                        <div className="w-12 h-12 rounded-xl bg-white border border-[#DCE5DC] p-1 flex items-center justify-center shrink-0">
                                           <img
                                             src={thumb}
                                             alt={inv.productName}
@@ -2161,7 +2606,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                           />
                                         </div>
                                         <div className="min-w-0 flex-1">
-                                          <div className="font-black text-[#1F2328] flex items-center gap-1.5">
+                                          <div className="font-black text-[#142018] flex items-center gap-1.5">
                                             <span
                                               className={`w-5 h-5 rounded-md border inline-flex items-center justify-center shrink-0 ${catBg}`}
                                             >
@@ -2169,23 +2614,23 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                             </span>
                                             <span className="truncate">{inv.productName}</span>
                                           </div>
-                                          <div className="text-[11px] text-[#6B7280] mt-0.5 flex items-center gap-2 flex-wrap tabular-nums">
+                                          <div className="text-[11px] text-[#5F7164] mt-0.5 flex items-center gap-2 flex-wrap tabular-nums">
                                             <span>{inv.unit}</span>
                                             <span>·</span>
-                                            <span className="font-mono font-bold text-[#1F2328]">
+                                            <span className="font-mono font-bold text-[#142018]">
                                               {formatCurrency(inv.unitPriceIQD, currency, language)}
                                             </span>
                                           </div>
                                           <div className="text-[11px] mt-1 flex items-center gap-3 tabular-nums">
-                                            <span className="text-[#6B7280]">
+                                            <span className="text-[#5F7164]">
                                               {isAr ? 'محمّل:' : 'Loaded:'}{' '}
-                                              <strong className="font-mono text-[#1F2328]">{inv.loadedQuantity}</strong>
+                                              <strong className="font-mono text-[#142018]">{inv.loadedQuantity}</strong>
                                             </span>
-                                            <span className="text-[#00A046] font-bold">
+                                            <span className="text-[#0B5D32] font-bold">
                                               {isAr ? 'مباع:' : 'Sold:'}{' '}
                                               <strong className="font-mono">{inv.soldQuantity}</strong>
                                             </span>
-                                            <span className="text-[#1F2328] font-black">
+                                            <span className="text-[#142018] font-black">
                                               {isAr ? 'متبقي:' : 'Left:'}{' '}
                                               <strong className="font-mono text-[#0B5D32]">{inv.remainingQuantity}</strong>
                                             </span>
@@ -2195,15 +2640,15 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
 
                                       {/* Inline +/- Adjustment Controls for Isolated Current Van Stock */}
                                       <div className="flex items-center justify-between sm:justify-end gap-2 shrink-0">
-                                        <span className="text-[10.5px] font-bold text-[#6B7280] sm:hidden">
+                                        <span className="text-[10.5px] font-bold text-[#5F7164] sm:hidden">
                                           {isAr ? 'تعديل المخزون:' : 'Adjust Stock:'}
                                         </span>
-                                        <div className="flex items-center gap-1 bg-[#F7F8FA] border border-[#DCE5DC] rounded-xl p-1">
+                                        <div className="flex items-center gap-1 bg-[#FAFBF6] border border-[#DCE5DC] rounded-xl p-1">
                                           <button
                                             type="button"
                                             disabled={isBusy || inv.remainingQuantity <= 0}
                                             onClick={() => handleAdjustLoadedVanStock(inv.barcode, -1)}
-                                            className="w-8 h-8 rounded-lg bg-white hover:bg-red-50 hover:text-red-700 border border-[#E5E7EB] disabled:opacity-40 flex items-center justify-center text-[#1F2328] cursor-pointer transition"
+                                            className="w-8 h-8 rounded-lg bg-white hover:bg-red-50 hover:text-red-700 border border-[#DCE5DC] disabled:opacity-40 flex items-center justify-center text-[#142018] cursor-pointer transition"
                                             title={isAr ? 'إنقاص وحدة (-1)' : 'Decrease (-1)'}
                                             aria-label={isAr ? 'إنقاص وحدة' : 'Decrease by 1'}
                                           >
@@ -2216,7 +2661,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                                             type="button"
                                             disabled={isBusy}
                                             onClick={() => handleAdjustLoadedVanStock(inv.barcode, 1)}
-                                            className="w-8 h-8 rounded-lg bg-[#00A046] hover:bg-[#008a3c] disabled:opacity-40 text-white flex items-center justify-center cursor-pointer transition"
+                                            className="w-8 h-8 rounded-lg bg-[#0B5D32] hover:bg-[#084726] disabled:opacity-40 text-white flex items-center justify-center cursor-pointer transition"
                                             title={isAr ? 'زيادة وحدة (+1)' : 'Increase (+1)'}
                                             aria-label={isAr ? 'زيادة وحدة' : 'Increase by 1'}
                                           >
@@ -2239,18 +2684,18 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                 {/* Right 5 Cols: Route Stops + Recent Field Transactions + Shift Approvals */}
                 <div className="lg:col-span-5 space-y-4">
                   {/* Daily Route Assignment */}
-                  <div className="bg-white rounded-xl border border-[#E5E7EB] p-4 space-y-3">
-                    <h4 className="font-black text-sm text-[#1F2328] flex items-center gap-1.5">
-                      <Navigation className="w-4 h-4 text-[#00A046]" />
+                  <div className="bg-white rounded-xl border border-[#DCE5DC] p-4 space-y-3">
+                    <h4 className="font-black text-sm text-[#142018] flex items-center gap-1.5">
+                      <Navigation className="w-4 h-4 text-[#0B5D32]" />
                       <span>{isAr ? 'خط السير اليومي للفان' : 'Daily Route Stops'}</span>
                     </h4>
 
-                    <form onSubmit={handleAssignRouteStop} className="space-y-2 text-xs bg-[#F7F8FA] p-3 rounded-xl border border-[#E5E7EB]">
+                    <form onSubmit={handleAssignRouteStop} className="space-y-2 text-xs bg-[#FAFBF6] p-3 rounded-xl border border-[#DCE5DC]">
                       <div className="flex gap-2">
                         <select
                           value={newStopStoreId}
                           onChange={(e) => setNewStopStoreId(e.target.value)}
-                          className="flex-1 bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-2 text-xs font-bold"
+                          className="flex-1 bg-white border border-[#DCE5DC] rounded-lg px-2.5 py-2 text-xs font-bold"
                         >
                           {fleetStores.map((st) => (
                             <option key={st.id} value={st.id}>
@@ -2260,7 +2705,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                         </select>
                         <button
                           type="submit"
-                          className="px-3 py-2 rounded-lg bg-[#00A046] hover:bg-[#008a3c] text-white font-bold text-xs cursor-pointer shrink-0"
+                          className="px-3 py-2 rounded-lg bg-[#0B5D32] hover:bg-[#084726] text-white font-bold text-xs cursor-pointer shrink-0"
                         >
                           {isAr ? '+ إضافة' : '+ Add'}
                         </button>
@@ -2270,7 +2715,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                         value={newStopNotes}
                         onChange={(e) => setNewStopNotes(e.target.value)}
                         placeholder={isAr ? 'توجيه للسائق (مثال: تحصيل آجل أو عرض خاص)...' : 'Driver instruction...'}
-                        className="w-full bg-white border border-[#E5E7EB] rounded-lg px-2.5 py-1.5 text-xs"
+                        className="w-full bg-white border border-[#DCE5DC] rounded-lg px-2.5 py-1.5 text-xs"
                       />
                     </form>
 
@@ -2278,10 +2723,10 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                       {selectedFleet.routeStops.map((st: any) => (
                         <div key={st.id} className="py-2.5 flex items-center justify-between gap-2">
                           <div className="min-w-0">
-                            <div className="font-bold text-[#1F2328] truncate">
+                            <div className="font-bold text-[#142018] truncate">
                               {st.sequence}. {st.storeName}
                             </div>
-                            <div className="text-[10.5px] text-[#6B7280] flex items-center gap-1">
+                            <div className="text-[10.5px] text-[#5F7164] flex items-center gap-1">
                               <MapPin className="w-3 h-3" />
                               <span className="truncate">{st.district}</span>
                             </div>
@@ -2289,7 +2734,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                           <span
                             className={`text-[10px] font-bold px-2 py-0.5 rounded-md shrink-0 ${
                               st.status === 'sold'
-                                ? 'bg-emerald-50 text-[#00A046]'
+                                ? 'bg-emerald-50 text-[#0B5D32]'
                                 : st.status === 'visited'
                                 ? 'bg-blue-50 text-blue-700'
                                 : 'bg-amber-50 text-amber-700'
@@ -2308,20 +2753,20 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
 
                   {/* Shift Close Reports Pending Approval */}
                   {shiftReports.length > 0 && (
-                    <div className="bg-white rounded-xl border border-[#E5E7EB] p-4 space-y-3">
-                      <h4 className="font-black text-sm text-[#1F2328] flex items-center gap-1.5">
+                    <div className="bg-white rounded-xl border border-[#DCE5DC] p-4 space-y-3">
+                      <h4 className="font-black text-sm text-[#142018] flex items-center gap-1.5">
                         <Wallet className="w-4 h-4 text-amber-600" />
                         <span>{isAr ? 'تقارير إغلاق الوردية ومطابقة الصندوق' : 'Shift Reconciliation Reports'}</span>
                       </h4>
                       <div className="space-y-2.5 text-xs">
                         {shiftReports.map((rep) => (
-                          <div key={rep.id} className="p-3 rounded-xl border border-[#E5E7EB] bg-[#F7F8FA] space-y-2">
+                          <div key={rep.id} className="p-3 rounded-xl border border-[#DCE5DC] bg-[#FAFBF6] space-y-2">
                             <div className="flex items-center justify-between">
-                              <span className="font-bold text-[#1F2328]">{rep.driverName}</span>
+                              <span className="font-bold text-[#142018]">{rep.driverName}</span>
                               <span
                                 className={`text-[10px] font-bold px-2 py-0.5 rounded-md ${
                                   rep.status === 'settled'
-                                    ? 'bg-emerald-50 text-[#00A046]'
+                                    ? 'bg-emerald-50 text-[#0B5D32]'
                                     : 'bg-amber-100 text-amber-800'
                                 }`}
                               >
@@ -2332,16 +2777,16 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                             </div>
                             <div className="grid grid-cols-3 gap-2 font-mono text-[11px] tabular-nums">
                               <div>
-                                <span className="text-[#6B7280] block">{isAr ? 'المتوقع' : 'Expected'}</span>
+                                <span className="text-[#5F7164] block">{isAr ? 'المتوقع' : 'Expected'}</span>
                                 <strong>{formatCurrency(rep.expectedCashIQD, currency, language)}</strong>
                               </div>
                               <div>
-                                <span className="text-[#6B7280] block">{isAr ? 'الفعلي' : 'Actual'}</span>
+                                <span className="text-[#5F7164] block">{isAr ? 'الفعلي' : 'Actual'}</span>
                                 <strong>{formatCurrency(rep.actualCashIQD, currency, language)}</strong>
                               </div>
                               <div>
-                                <span className="text-[#6B7280] block">{isAr ? 'الفرق' : 'Variance'}</span>
-                                <strong className={rep.cashVarianceIQD < 0 ? 'text-red-600' : 'text-[#00A046]'}>
+                                <span className="text-[#5F7164] block">{isAr ? 'الفرق' : 'Variance'}</span>
+                                <strong className={rep.cashVarianceIQD < 0 ? 'text-red-600' : 'text-[#0B5D32]'}>
                                   {formatCurrency(rep.cashVarianceIQD, currency, language)}
                                 </strong>
                               </div>
@@ -2350,7 +2795,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleSettleShiftReport(rep.id)}
-                                className="w-full py-2 rounded-lg bg-[#00A046] hover:bg-[#008a3c] text-white font-bold text-xs cursor-pointer"
+                                className="w-full py-2 rounded-lg bg-[#0B5D32] hover:bg-[#084726] text-white font-bold text-xs cursor-pointer"
                               >
                                 {isAr ? 'اعتماد ومطابقة الصندوق وفتح وردية جديدة' : 'Approve & Settle Shift'}
                               </button>
@@ -2362,12 +2807,12 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                   )}
 
                   {/* Recent Van Transactions */}
-                  <div className="bg-white rounded-xl border border-[#E5E7EB] p-4 space-y-2.5">
-                    <h4 className="font-black text-sm text-[#1F2328]">
+                  <div className="bg-white rounded-xl border border-[#DCE5DC] p-4 space-y-2.5">
+                    <h4 className="font-black text-sm text-[#142018]">
                       {isAr ? 'آخر الحركات الميدانية للفان' : 'Recent Van Transactions'}
                     </h4>
                     {selectedFleet.transactions.length === 0 ? (
-                      <div className="text-xs text-[#6B7280] py-4 text-center">
+                      <div className="text-xs text-[#5F7164] py-4 text-center">
                         {isAr ? 'لا توجد حركات مسجلة لهذا الفان اليوم' : 'No transactions logged today'}
                       </div>
                     ) : (
@@ -2375,15 +2820,15 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                         {selectedFleet.transactions.slice(0, 5).map((tx: any) => (
                           <div key={tx.id} className="py-2 flex items-center justify-between gap-2">
                             <div className="min-w-0">
-                              <div className="font-bold text-[#1F2328] truncate">{tx.storeName}</div>
-                              <div className="text-[10.5px] text-[#6B7280] font-mono">
+                              <div className="font-bold text-[#142018] truncate">{tx.storeName}</div>
+                              <div className="text-[10.5px] text-[#5F7164] font-mono">
                                 {tx.receiptNumber} ·{' '}
                                 {tx.type === 'debt_collection'
                                   ? isAr ? 'تحصيل آجل' : 'Collection'
                                   : isAr ? 'بيع مباشر' : 'Direct Sale'}
                               </div>
                             </div>
-                            <span className="font-mono font-black text-[#00A046] tabular-nums shrink-0">
+                            <span className="font-mono font-black text-[#0B5D32] tabular-nums shrink-0">
                               {formatCurrency(tx.totalAmountIQD, currency, language)}
                             </span>
                           </div>
@@ -2398,11 +2843,31 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
         );
       })()}
 
-      {/* SUB-TAB 4: WHOLESALE NEAR-EXPIRY BATCHES & CLEARANCE OFFERS */}
+      {/* SUB-TAB: EXECUTIVE ANALYTICS & REPORTS */}
+      {activeSubTab === 'analytics' && (
+        <SupplierAnalyticsTab
+          supplierId={activeSupplierId}
+          companyName={displayCompanyName}
+          language={language}
+          currency={currency}
+        />
+      )}
+
+      {/* SUB-TAB: DISPUTES & PARTNER REVIEWS */}
+      {activeSubTab === 'disputes' && (
+        <SupplierDisputesReviewsTab
+          supplierId={activeSupplierId}
+          actorName={supplierProfile?.contactPerson}
+          language={language}
+          currency={currency}
+        />
+      )}
+
+      {/* SUB-TAB: WHOLESALE NEAR-EXPIRY BATCHES & CLEARANCE OFFERS */}
       {activeSubTab === 'expiry_offers' && (
         <NearExpiryAlertsCard
           modeContext="wholesale_supplier"
-          supplierId="supp_rafidain"
+          supplierId={activeSupplierId}
           authToken={authToken}
           currency={currency}
           language={language}
@@ -2413,14 +2878,25 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
         />
       )}
 
+      {/* SUB-TAB: CORPORATE IDENTITY, POLICIES & TEAM */}
+      {activeSubTab === 'profile' && (
+        <SupplierProfileTab
+          supplierId={activeSupplierId}
+          supplierProfile={supplierProfile}
+          language={language}
+          currency={currency}
+          onProfileUpdated={(updated) => setSupplierProfile(updated)}
+        />
+      )}
+
       {/* MODAL: Record Payment Receipt */}
       {showPaymentModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 text-right shadow-2xl">
-            <h3 className="font-bold text-base text-[#1F2328]">
+            <h3 className="font-bold text-base text-[#142018]">
               {isAr ? 'تسجيل سند قبض وسداد دفعة' : 'Record Payment Receipt'}
             </h3>
-            <p className="text-xs text-[#6B7280] mt-1">
+            <p className="text-xs text-[#5F7164] mt-1">
               {isAr 
                 ? 'سيتم قيد المبلغ في دفتر الأستاذ وتطبيقه على الفواتير الأقدم تلقائياً.' 
                 : 'The payment will be credited to the ledger and applied to oldest invoices automatically (FIFO).'}
@@ -2428,7 +2904,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
 
             <form onSubmit={handleRecordPayment} className="mt-4 space-y-3 text-xs">
               <div>
-                <label className="text-[#6B7280] block mb-1">
+                <label className="text-[#5F7164] block mb-1">
                   {isAr ? 'المبلغ المسدد (دينار عراقي):' : 'Payment Amount (IQD):'}
                 </label>
                 <input
@@ -2437,12 +2913,12 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                   value={paymentAmount}
                   onChange={(e) => setPaymentAmount(e.target.value)}
                   placeholder={isAr ? 'مثال: 1500000' : 'e.g. 1500000'}
-                  className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-lg p-2.5 font-mono text-sm"
+                  className="w-full bg-[#FAFBF6] border border-[#DCE5DC] rounded-lg p-2.5 font-mono text-sm"
                 />
               </div>
 
               <div>
-                <label className="text-[#6B7280] block mb-1">
+                <label className="text-[#5F7164] block mb-1">
                   {isAr ? 'رقم سند القبض / الوصل:' : 'Receipt Number / Voucher:'}
                 </label>
                 <input
@@ -2450,7 +2926,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                   value={paymentReceipt}
                   onChange={(e) => setPaymentReceipt(e.target.value)}
                   placeholder="RCP-2026-99"
-                  className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-lg p-2.5 font-mono text-xs"
+                  className="w-full bg-[#FAFBF6] border border-[#DCE5DC] rounded-lg p-2.5 font-mono text-xs"
                 />
               </div>
 
@@ -2464,7 +2940,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-[#00A046] text-white font-bold cursor-pointer hover:bg-[#008a3c]"
+                  className="px-4 py-2 rounded-lg bg-[#0B5D32] text-white font-bold cursor-pointer hover:bg-[#084726]"
                 >
                   {isAr ? 'حفظ في دفتر الأستاذ' : 'Save to Ledger'}
                 </button>
@@ -2480,11 +2956,11 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
           <div className="bg-white rounded-2xl max-w-md w-full p-6 text-right shadow-2xl">
             <div className="flex items-center gap-2 text-red-600 mb-2">
               <RotateCcw className="w-5 h-5" />
-              <h3 className="font-bold text-base text-[#1F2328]">
+              <h3 className="font-bold text-base text-[#142018]">
                 {isAr ? 'إنشاء قيد عكسي (Reversal Entry)' : 'Create Reversing Entry'}
               </h3>
             </div>
-            <p className="text-xs text-[#6B7280] leading-relaxed">
+            <p className="text-xs text-[#5F7164] leading-relaxed">
               {isAr 
                 ? `وفقاً لقواعد النظام المحاسبي الاحترافي، لا يتم حذف القيود المسجلة أبداً. سيقوم النظام بإنشاء قيد عكسي مطابق وموازٍ لإلغاء أثر القيد (${reversalTargetEntry.referenceId}) مع الحفاظ على السجل التاريخي كاملاً للمراجعة والتدقيق.`
                 : `Under strict accounting rules, journal entries are never deleted. The system will post an offsetting reversing entry to neutralize (${reversalTargetEntry.referenceId}) while preserving an immutable audit trail.`}
@@ -2497,7 +2973,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
               </div>
 
               <div>
-                <label className="text-[#6B7280] block mb-1">
+                <label className="text-[#5F7164] block mb-1">
                   {isAr ? 'سبب القيد العكسي (مطلوب للتدقيق):' : 'Reversal Reason (Required for Audit):'}
                 </label>
                 <textarea
@@ -2506,7 +2982,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                   value={reversalReason}
                   onChange={(e) => setReversalReason(e.target.value)}
                   placeholder={isAr ? 'مثال: تصحيح خطأ إدخال رقم الفاتورة أو إرجاع كمية تالفة...' : 'e.g. Correcting invoice typo or processing damaged batch return...'}
-                  className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-lg p-2 text-xs"
+                  className="w-full bg-[#FAFBF6] border border-[#DCE5DC] rounded-lg p-2 text-xs"
                 />
               </div>
 
@@ -2535,8 +3011,8 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
           <div className="bg-white rounded-2xl max-w-md w-full p-6 text-right shadow-2xl space-y-4">
             <div className="flex items-center justify-between">
-              <h3 className="font-black text-base text-[#1F2328] flex items-center gap-2">
-                <Truck className="w-5 h-5 text-[#00A046]" />
+              <h3 className="font-black text-base text-[#142018] flex items-center gap-2">
+                <Truck className="w-5 h-5 text-[#0B5D32]" />
                 <span>{isAr ? 'إضافة فان ومندوب جديد للأسطول' : 'Register New Van & Driver'}</span>
               </h3>
               <button
@@ -2550,81 +3026,81 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
 
             <form onSubmit={handleCreateDriver} className="space-y-3 text-xs">
               <div>
-                <label className="text-[#6B7280] font-bold block mb-1">{isAr ? 'اسم السائق / المندوب:' : 'Driver Name:'}</label>
+                <label className="text-[#5F7164] font-bold block mb-1">{isAr ? 'اسم السائق / المندوب:' : 'Driver Name:'}</label>
                 <input
                   type="text"
                   required
                   value={newDriverName}
                   onChange={(e) => setNewDriverName(e.target.value)}
                   placeholder={isAr ? 'مثال: حيدر عباس العبيدي' : 'Driver full name'}
-                  className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-lg p-2.5"
+                  className="w-full bg-[#FAFBF6] border border-[#DCE5DC] rounded-lg p-2.5"
                 />
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[#6B7280] font-bold block mb-1">{isAr ? 'رقم الهاتف:' : 'Phone:'}</label>
+                  <label className="text-[#5F7164] font-bold block mb-1">{isAr ? 'رقم الهاتف:' : 'Phone:'}</label>
                   <input
                     type="text"
                     value={newDriverPhone}
                     onChange={(e) => setNewDriverPhone(e.target.value)}
                     placeholder="+964 770 ..."
-                    className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-lg p-2.5 font-mono"
+                    className="w-full bg-[#FAFBF6] border border-[#DCE5DC] rounded-lg p-2.5 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-[#6B7280] font-bold block mb-1">{isAr ? 'رقم لوحة المركبة:' : 'Plate Number:'}</label>
+                  <label className="text-[#5F7164] font-bold block mb-1">{isAr ? 'رقم لوحة المركبة:' : 'Plate Number:'}</label>
                   <input
                     type="text"
                     required
                     value={newDriverPlate}
                     onChange={(e) => setNewDriverPlate(e.target.value)}
                     placeholder={isAr ? 'بغداد 74512 أ' : 'Baghdad 74512'}
-                    className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-lg p-2.5"
+                    className="w-full bg-[#FAFBF6] border border-[#DCE5DC] rounded-lg p-2.5"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[#6B7280] font-bold block mb-1">{isAr ? 'نوع المركبة:' : 'Vehicle Model:'}</label>
+                  <label className="text-[#5F7164] font-bold block mb-1">{isAr ? 'نوع المركبة:' : 'Vehicle Model:'}</label>
                   <input
                     type="text"
                     value={newDriverModel}
                     onChange={(e) => setNewDriverModel(e.target.value)}
-                    className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-lg p-2.5"
+                    className="w-full bg-[#FAFBF6] border border-[#DCE5DC] rounded-lg p-2.5"
                   />
                 </div>
                 <div>
-                  <label className="text-[#6B7280] font-bold block mb-1">{isAr ? 'اسم القاطع / الفان:' : 'Sector / Van Name:'}</label>
+                  <label className="text-[#5F7164] font-bold block mb-1">{isAr ? 'اسم القاطع / الفان:' : 'Sector / Van Name:'}</label>
                   <input
                     type="text"
                     value={newDriverSector}
                     onChange={(e) => setNewDriverSector(e.target.value)}
                     placeholder={isAr ? 'فان 3 - الأعظمية' : 'Van #3 - Sector'}
-                    className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-lg p-2.5"
+                    className="w-full bg-[#FAFBF6] border border-[#DCE5DC] rounded-lg p-2.5"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <label className="text-[#6B7280] font-bold block mb-1">{isAr ? 'الهدف اليومي (د.ع):' : 'Daily Target (IQD):'}</label>
+                  <label className="text-[#5F7164] font-bold block mb-1">{isAr ? 'الهدف اليومي (د.ع):' : 'Daily Target (IQD):'}</label>
                   <input
                     type="number"
                     value={newDriverTarget}
                     onChange={(e) => setNewDriverTarget(e.target.value)}
-                    className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-lg p-2.5 font-mono"
+                    className="w-full bg-[#FAFBF6] border border-[#DCE5DC] rounded-lg p-2.5 font-mono"
                   />
                 </div>
                 <div>
-                  <label className="text-[#6B7280] font-bold block mb-1">{isAr ? 'نسبة العمولة (%):' : 'Commission (%):'}</label>
+                  <label className="text-[#5F7164] font-bold block mb-1">{isAr ? 'نسبة العمولة (%):' : 'Commission (%):'}</label>
                   <input
                     type="number"
                     step="0.25"
                     value={newDriverCommission}
                     onChange={(e) => setNewDriverCommission(e.target.value)}
-                    className="w-full bg-[#F7F8FA] border border-[#E5E7EB] rounded-lg p-2.5 font-mono"
+                    className="w-full bg-[#FAFBF6] border border-[#DCE5DC] rounded-lg p-2.5 font-mono"
                   />
                 </div>
               </div>
@@ -2639,7 +3115,7 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
                 </button>
                 <button
                   type="submit"
-                  className="px-4 py-2 rounded-lg bg-[#00A046] hover:bg-[#008a3c] text-white font-bold cursor-pointer"
+                  className="px-4 py-2 rounded-lg bg-[#0B5D32] hover:bg-[#084726] text-white font-bold cursor-pointer"
                 >
                   {isAr ? 'حفظ وتسجيل الفان' : 'Save & Register Van'}
                 </button>
@@ -2647,6 +3123,31 @@ export const SupplierPortalView: React.FC<SupplierPortalViewProps> = ({
             </form>
           </div>
         </div>
+      )}
+
+      {/* MODAL: Official B2B Wholesale Tax Invoice & Driver Dispatch */}
+      {selectedOrderForInvoice && (
+        <WholesaleOrderInvoiceModal
+          order={selectedOrderForInvoice}
+          supplierProfile={supplierProfile}
+          fleetDrivers={fleetData}
+          language={language}
+          currency={currency}
+          onClose={() => setSelectedOrderForInvoice(null)}
+          onUpdateStatus={handleProgressOrder}
+        />
+      )}
+
+      {/* MODAL: Printable Official Account Statement */}
+      {showStatementModal && selectedAccount && (
+        <SupplierStatementModal
+          account={selectedAccount}
+          ledgerEntries={ledgerEntries}
+          supplierProfile={supplierProfile}
+          language={language}
+          currency={currency}
+          onClose={() => setShowStatementModal(false)}
+        />
       )}
 
     </div>

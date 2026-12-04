@@ -701,7 +701,11 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen w-full max-w-full overflow-x-clip bg-[#F5F5F5] flex flex-col text-[#221F1F]">
+    <div
+      className={`min-h-screen w-full max-w-full overflow-x-clip flex flex-col ${
+        userSession?.role === 'supplier' ? 'bg-[#F4F4EA] text-[#142018]' : 'bg-[#F5F5F5] text-[#221F1F]'
+      }`}
+    >
       {gmpQuotaExceeded && (
         <div className="bg-amber-50 border-b border-amber-200 text-amber-900 px-4 py-2.5 text-xs md:text-sm text-center sticky top-0 z-50 shadow-sm">
           <span>
@@ -993,6 +997,8 @@ export default function App() {
               onRefreshProducts={() => fetchProducts()}
               authToken={authToken}
               language={language}
+              supplierId={userSession?.role === 'supplier' ? (userSession?.entityId || 'supp_rafidain') : 'supp_rafidain'}
+              supplierName={userSession?.role === 'supplier' ? userSession?.entityName : undefined}
             />
           )}
 
@@ -1096,7 +1102,7 @@ export default function App() {
           />
         )}
 
-        {activeTab === 'api_docs' && (
+        {activeTab === 'api_docs' && userSession?.role === 'admin' && (
           <ApiDocsView />
         )}
 

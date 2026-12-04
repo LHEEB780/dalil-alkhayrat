@@ -9,7 +9,6 @@ import {
   QrCode,
   Sparkles,
   CreditCard,
-  Code2,
   Repeat,
   ChevronLeft,
   ChevronRight,
@@ -318,14 +317,6 @@ export const RetailerSidebarDrawer: React.FC<RetailerSidebarDrawerProps> = ({
           icon: ShieldCheck,
           iconStyle: 'bg-[#F4F4EA] text-[#3D5244] border-[#DCE5DC]',
           action: () => openSection('privacy', 'b2b'),
-          badge: null
-        },
-        {
-          id: 'api_docs',
-          title: isAr ? 'توثيق واجهات الربط (API)' : 'API Documentation',
-          icon: Code2,
-          iconStyle: 'bg-[#F4F4EA] text-[#3D5244] border-[#DCE5DC]',
-          action: () => setActiveTab('api_docs'),
           badge: null
         },
         {

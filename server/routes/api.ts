@@ -207,6 +207,335 @@ apiRouter.get('/suppliers', (req: Request, res: Response) => {
   }
 });
 
+apiRouter.get('/suppliers/:supplierId', (req: Request, res: Response) => {
+  try {
+    const { supplierId } = req.params;
+    const supplier = db.suppliers.find((s) => s.id === supplierId);
+    if (!supplier) {
+      return res.status(404).json({ success: false, message: 'المورد غير موجود' });
+    }
+    res.json({
+      success: true,
+      data: {
+        ...supplier,
+        logoUrl: supplier.logoUrl || SUPPLIER_LOGO_BY_ID[supplier.id] || undefined
+      }
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+apiRouter.patch('/suppliers/:supplierId/profile', (req: Request, res: Response) => {
+  try {
+    const { supplierId } = req.params;
+    const supplier = db.suppliers.find((s) => s.id === supplierId);
+    if (!supplier) {
+      return res.status(404).json({ success: false, message: 'المورد غير موجود' });
+    }
+
+    const body = req.body || {};
+    if (typeof body.companyName === 'string') {
+      const cleanName = body.companyName.trim();
+      if (cleanName.length < 3) {
+        return res.status(400).json({ success: false, message: 'اسم الشركة يجب أن لا يقل عن 3 أحرف' });
+      }
+      supplier.companyName = cleanName;
+    }
+    if (typeof body.contactPerson === 'string') {
+      const cleanContact = body.contactPerson.trim();
+      if (!cleanContact) {
+        return res.status(400).json({ success: false, message: 'اسم الشخص المسؤول مطلوب' });
+      }
+      supplier.contactPerson = cleanContact;
+    }
+    if (typeof body.phone === 'string') {
+      const cleanPhone = body.phone.trim();
+      if (cleanPhone.length < 6) {
+        return res.status(400).json({ success: false, message: 'يرجى إدخال رقم هاتف صالح' });
+      }
+      supplier.phone = cleanPhone;
+    }
+    if (typeof body.city === 'string' && body.city.trim()) {
+      supplier.city = body.city.trim();
+    }
+    if (typeof body.address === 'string' && body.address.trim()) {
+      supplier.address = body.address.trim();
+    }
+    if (typeof body.descriptionAr === 'string') {
+      supplier.descriptionAr = body.descriptionAr.trim().slice(0, 400);
+    }
+    if (typeof body.descriptionEn === 'string') {
+      supplier.descriptionEn = body.descriptionEn.trim().slice(0, 400);
+    }
+    if (Array.isArray(body.categories)) {
+      const cleanCats = body.categories
+        .map((c: unknown) => (typeof c === 'string' ? c.trim() : ''))
+        .filter(Boolean);
+      if (cleanCats.length > 0) {
+        supplier.categories = cleanCats;
+      }
+    }
+    if (body.minOrderValueIQD !== undefined) {
+      const numericMin = Number(body.minOrderValueIQD);
+      if (!Number.isFinite(numericMin) || numericMin < 0) {
+        return res.status(400).json({ success: false, message: 'قيمة الحد الأدنى للطلب غير صالحة' });
+      }
+      supplier.orderRules = {
+        ...(supplier.orderRules || {}),
+        minOrderValueIQD: Math.round(numericMin)
+      };
+    }
+    if (body.orderRules && typeof body.orderRules === 'object') {
+      const r = body.orderRules;
+      const parseNonNeg = (val: unknown) => {
+        if (val === undefined || val === null || val === '') return undefined;
+        const n = Math.round(Number(val));
+        if (!Number.isFinite(n) || n < 0) {
+          throw new Error('إحدى قواعد الحد الأدنى للطلب غير صالحة');
+        }
+        return n;
+      };
+      try {
+        const minVal = parseNonNeg(r.minOrderValueIQD);
+        const minTotalQty = parseNonNeg(r.minTotalQuantity);
+        const minCartons = parseNonNeg(r.minCartons);
+        const minSkuCount = parseNonNeg(r.minSkuCount);
+        supplier.orderRules = {
+          ...(supplier.orderRules || {}),
+          ...(minVal !== undefined ? { minOrderValueIQD: minVal } : {}),
+          ...(minTotalQty !== undefined ? { minTotalQuantity: minTotalQty } : {}),
+          ...(minCartons !== undefined ? { minCartons } : {}),
+          ...(minSkuCount !== undefined ? { minSkuCount } : {}),
+          ...(typeof r.enforceOfferMinQuantity === 'boolean'
+            ? { enforceOfferMinQuantity: r.enforceOfferMinQuantity }
+            : {})
+        };
+      } catch (validationErr: any) {
+        return res.status(400).json({ success: false, message: validationErr.message });
+      }
+    }
+    if (body.deliverySettings && typeof body.deliverySettings === 'object') {
+      const ds = body.deliverySettings;
+      const nextOwn =
+        typeof ds.hasOwnFleet === 'boolean'
+          ? ds.hasOwnFleet
+          : Boolean(supplier.deliverySettings?.hasOwnFleet);
+      const nextPlatform =
+        typeof ds.allowPlatformDelivery === 'boolean'
+          ? ds.allowPlatformDelivery
+          : Boolean(supplier.deliverySettings?.allowPlatformDelivery);
+      const nextPickup =
+        typeof ds.allowStorePickup === 'boolean'
+          ? ds.allowStorePickup
+          : Boolean(supplier.deliverySettings?.allowStorePickup);
+      if (!nextOwn && !nextPlatform && !nextPickup) {
+        return res.status(400).json({
+          success: false,
+          message: 'يجب تفعيل خيار توصيل أو استلام واحد على الأقل للشركة'
+        });
+      }
+      supplier.deliverySettings = {
+        ...(supplier.deliverySettings || {
+          hasOwnFleet: true,
+          allowPlatformDelivery: false,
+          allowStorePickup: true
+        }),
+        hasOwnFleet: nextOwn,
+        allowPlatformDelivery: nextPlatform,
+        allowStorePickup: nextPickup
+      };
+    }
+
+    res.json({
+      success: true,
+      message: 'تم تحديث بيانات الهوية التجارية للشركة بنجاح',
+      data: {
+        ...supplier,
+        logoUrl: supplier.logoUrl || SUPPLIER_LOGO_BY_ID[supplier.id] || undefined
+      }
+    });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+// Supplier Wholesale Catalog & Pricing Management
+apiRouter.get('/suppliers/:supplierId/offers', (req: Request, res: Response) => {
+  try {
+    const data = db.getSupplierOffersCatalog(req.params.supplierId);
+    res.json({ success: true, data });
+  } catch (error: any) {
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
+  }
+});
+
+apiRouter.post('/suppliers/:supplierId/offers', (req: Request, res: Response) => {
+  try {
+    const created = db.createSupplierOffer({
+      supplierId: req.params.supplierId,
+      ...(req.body || {})
+    });
+    res.status(201).json({
+      success: true,
+      message: 'تمت إضافة الصنف إلى كتالوج الجملة بنجاح',
+      data: created
+    });
+  } catch (error: any) {
+    res.status(error?.statusCode || 400).json({ success: false, message: error.message });
+  }
+});
+
+apiRouter.patch('/suppliers/:supplierId/offers/:offerId', (req: Request, res: Response) => {
+  try {
+    const updated = db.updateSupplierOffer(
+      req.params.supplierId,
+      req.params.offerId,
+      req.body || {}
+    );
+    res.json({
+      success: true,
+      message: 'تم تحديث السعر وشروط الجملة بنجاح',
+      data: updated
+    });
+  } catch (error: any) {
+    res.status(error?.statusCode || 400).json({ success: false, message: error.message });
+  }
+});
+
+// Supplier Executive Commercial Analytics
+apiRouter.get('/suppliers/:supplierId/analytics', (req: Request, res: Response) => {
+  try {
+    const data = db.getSupplierAnalytics(req.params.supplierId);
+    res.json({ success: true, data });
+  } catch (error: any) {
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
+  }
+});
+
+// Supplier Team & Role Permissions Management
+apiRouter.get('/suppliers/:supplierId/staff', (req: Request, res: Response) => {
+  try {
+    const list = db.getSupplierStaff(req.params.supplierId);
+    res.json({ success: true, count: list.length, data: list });
+  } catch (error: any) {
+    res.status(500).json({ success: false, message: error.message });
+  }
+});
+
+apiRouter.post('/suppliers/:supplierId/staff', (req: Request, res: Response) => {
+  try {
+    const { name, role, phone, department, password } = req.body || {};
+    const created = db.createSupplierStaff({
+      supplierId: req.params.supplierId,
+      name: typeof name === 'string' ? name : '',
+      role,
+      phone: typeof phone === 'string' ? phone : '',
+      department: typeof department === 'string' ? department : undefined,
+      password: typeof password === 'string' ? password : ''
+    });
+    res.status(201).json({
+      success: true,
+      message: 'تمت إضافة عضو الفريق بنجاح',
+      data: created
+    });
+  } catch (error: any) {
+    res.status(400).json({ success: false, message: error.message });
+  }
+});
+
+apiRouter.patch('/suppliers/:supplierId/staff/:staffId', (req: Request, res: Response) => {
+  try {
+    const { name, role, phone, department, isActive, password } = req.body || {};
+    const updated = db.updateSupplierStaff(req.params.supplierId, req.params.staffId, {
+      name: typeof name === 'string' ? name : undefined,
+      role,
+      phone: typeof phone === 'string' ? phone : undefined,
+      department: typeof department === 'string' ? department : undefined,
+      isActive: typeof isActive === 'boolean' ? isActive : undefined,
+      password: typeof password === 'string' ? password : undefined
+    });
+    res.json({
+      success: true,
+      message: 'تم تحديث بيانات وصلاحية عضو الفريق بنجاح',
+      data: updated
+    });
+  } catch (error: any) {
+    const status = error.message?.includes('غير موجود') ? 404 : 400;
+    res.status(status).json({ success: false, message: error.message });
+  }
+});
+
+apiRouter.delete('/suppliers/:supplierId/staff/:staffId', (req: Request, res: Response) => {
+  try {
+    db.deleteSupplierStaff(req.params.supplierId, req.params.staffId);
+    res.json({
+      success: true,
+      message: 'تم حذف عضو الفريق من القائمة'
+    });
+  } catch (error: any) {
+    res.status(404).json({ success: false, message: error.message });
+  }
+});
+
+// Phase 3: Supplier Notifications Center
+apiRouter.get('/suppliers/:supplierId/notifications', (req: Request, res: Response) => {
+  try {
+    const data = db.getSupplierNotifications(req.params.supplierId);
+    res.json({ success: true, data });
+  } catch (error: any) {
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
+  }
+});
+
+// Phase 3: Supplier Disputes & Verified Reviews Management
+apiRouter.get('/suppliers/:supplierId/disputes-reviews', (req: Request, res: Response) => {
+  try {
+    const data = db.getSupplierDisputesAndReviews(req.params.supplierId);
+    res.json({ success: true, data });
+  } catch (error: any) {
+    res.status(error?.statusCode || 500).json({ success: false, message: error.message });
+  }
+});
+
+apiRouter.post('/suppliers/:supplierId/disputes/:disputeId/respond', (req: Request, res: Response) => {
+  try {
+    const { message, actorName } = req.body || {};
+    const updated = db.respondToSupplierDispute({
+      supplierId: req.params.supplierId,
+      disputeId: req.params.disputeId,
+      message: typeof message === 'string' ? message : '',
+      actorName: typeof actorName === 'string' ? actorName : undefined
+    });
+    res.json({
+      success: true,
+      message: 'تم إرسال رد الشركة الرسمي وإرفاقه بملف النزاع بنجاح',
+      data: updated
+    });
+  } catch (error: any) {
+    res.status(error?.statusCode || 400).json({ success: false, message: error.message });
+  }
+});
+
+apiRouter.post('/suppliers/:supplierId/reviews/:reviewId/reply', (req: Request, res: Response) => {
+  try {
+    const { replyText, actorName } = req.body || {};
+    const updated = db.replyToSupplierReview({
+      supplierId: req.params.supplierId,
+      reviewId: req.params.reviewId,
+      replyText: typeof replyText === 'string' ? replyText : '',
+      actorName: typeof actorName === 'string' ? actorName : undefined
+    });
+    res.json({
+      success: true,
+      message: 'تم نشر رد الشركة الرسمي على تقييم المتجر بنجاح',
+      data: updated
+    });
+  } catch (error: any) {
+    res.status(error?.statusCode || 400).json({ success: false, message: error.message });
+  }
+});
+
 apiRouter.get('/suppliers/reviews/summary', (_req: Request, res: Response) => {
   try {
     const summaries = db.getAllSupplierReviewSummaries();
@@ -347,6 +676,7 @@ apiRouter.patch('/orders/:id/status', (req: Request, res: Response) => {
       toStatus: status,
       pin: deliveryPin,
       driverId,
+      reason: typeof req.body?.reason === 'string' ? req.body.reason : undefined,
       actor:
         status === 'delivered'
           ? { actorType: 'driver', actorName: existing.assignedDriverName || 'مندوب التوزيع' }

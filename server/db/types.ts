@@ -123,6 +123,24 @@ export interface StoreStaffAccount {
 
 export type StoreStaffPublic = Omit<StoreStaffAccount, 'passwordHash'>;
 
+export type SupplierStaffRole = 'sales_manager' | 'accountant' | 'warehouse_supervisor';
+
+export interface SupplierStaffAccount {
+  id: string;
+  supplierId: string;
+  supplierName: string;
+  name: string;
+  role: SupplierStaffRole;
+  phone: string;
+  department: string;
+  isActive: boolean;
+  passwordHash: string;
+  createdAt: string;
+  lastLoginAt?: string;
+}
+
+export type SupplierStaffPublic = Omit<SupplierStaffAccount, 'passwordHash'>;
+
 export type PaymentMethod = 'cod' | 'credit' | 'wallet' | 'online';
 
 export type OrderStatus = 
@@ -214,6 +232,7 @@ export interface SupplierOffer {
   isClearanceNearExpiry?: boolean;
   clearanceDiscountPercent?: number;
   expiryDate?: string;
+  isPausedBySupplier?: boolean;
   status?: CatalogOfferStatus;
   statusReason?: string;
   statusChangedAt?: string;
@@ -322,6 +341,9 @@ export interface SupplierProfile {
   orderRules?: SupplierOrderRules;
   deliverySettings?: SupplierDeliverySettings;
   pickupLocation?: { lat: number; lng: number; address: string };
+  descriptionAr?: string;
+  descriptionEn?: string;
+  logoUrl?: string;
   createdAt: string;
 }
 
@@ -755,6 +777,9 @@ export interface SupplierReview {
   isVerifiedOrder: boolean;
   orderId?: string;
   createdAt: string;
+  supplierReply?: string;
+  supplierRepliedAt?: string;
+  supplierRepliedBy?: string;
 }
 
 export interface SupplierReviewSummary {
@@ -908,6 +933,19 @@ export interface DeliveryDriver {
   availability?: 'online' | 'offline';
   cashOnHandIQD?: number;
   adminNotes?: AdminInternalNote[];
+  createdAt: string;
+}
+
+export interface SupplierNotificationItem {
+  id: string;
+  type: 'order' | 'van_load' | 'credit_review' | 'overdue' | 'near_expiry' | 'dispute' | 'shift_report';
+  severity: 'critical' | 'warning' | 'info';
+  titleAr: string;
+  titleEn: string;
+  detailAr: string;
+  detailEn: string;
+  targetTab: 'orders' | 'vans' | 'credit' | 'expiry_offers' | 'analytics' | 'disputes';
+  entityId?: string;
   createdAt: string;
 }
 
